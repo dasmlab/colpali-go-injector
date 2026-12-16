@@ -1,5 +1,5 @@
 # Manual one-shot. This file has no [Install] section.
-# Do not enable it, and do not install it from the task that wrote it.
+# install.sh does not enable it.
 #
 # Matches build-injector.sh. The image is a job, not a service that stays up.
 # Commands are connect, ingest, or bench. The default here is connect, which
@@ -18,7 +18,7 @@
 
 [Unit]
 Description=ColPali injector job (manual)
-After=colpali-network.service colpali-gateway.service qdrant.service colpali-pg.service
+After=colpali-network.service colpali-gateway.service qdrant.service colpali-pg.service granite.service docling.service whisper.service
 
 [Container]
 Image=localhost/colpali-injector:0.1
@@ -29,6 +29,9 @@ User=0:0
 Environment=COLPALI_URL=http://colpali-gateway:8000
 Environment=QDRANT_URL=http://qdrant:6333
 Environment=DATABASE_URL=postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable
+Environment=GRANITE_URL=http://granite:8080
+Environment=DOCLING_URL=http://docling:8080
+Environment=WHISPER_URL=http://whisper:8080
 Environment=DATA_DIR=/data
 Environment=QUESTIONS=/fixtures/questions.jsonl
 Volume=%h/colpali-injector/benchmarks/fixtures:/fixtures:ro,Z

@@ -1,0 +1,26 @@
+# Granite on the GPU, same device flags as colpali-api.
+# Image built by deploy/granite/up.sh from services/granite/Containerfile.cuda.
+
+[Unit]
+Description=Granite embedding 30M
+After=colpali-network.service
+
+[Container]
+Image=localhost/granite-embed:0.1
+ContainerName=granite
+Network=colpali.network
+Pull=never
+CgroupsMode=enabled
+User=0:0
+UserNS=host
+AddDevice=nvidia.com/gpu=all
+SecurityLabelDisable=true
+Environment=HF_HOME=/models
+PublishPort=127.0.0.1:8088:8080
+Volume=%h/.cache/granite:/models
+
+[Service]
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

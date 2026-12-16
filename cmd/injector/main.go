@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Minute)
 	defer cancel()
 
 	command := "connect"
@@ -31,6 +31,8 @@ func main() {
 		}
 	case "bench":
 		err = bench(ctx)
+	case "score":
+		err = scoreFile()
 	default:
 		err = fmt.Errorf("unknown command %q", command)
 	}

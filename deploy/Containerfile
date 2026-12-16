@@ -1,3 +1,5 @@
+FROM docker.io/mwader/static-ffmpeg:8.0@sha256:415a41fa3167b890b9703d20bd0f00bf1e9dab8a4b6c27fef1445b2bf5f1ab4a AS ffmpeg
+
 FROM docker.io/library/golang:1.27.5 AS build
 
 ENV GOTOOLCHAIN=local
@@ -17,6 +19,8 @@ FROM registry.access.redhat.com/ubi9/ubi-minimal:latest AS injector
 USER 0
 RUN microdnf install -y poppler-utils && microdnf clean all \
     && mkdir -p /data && chgrp -R 0 /data && chmod -R g=u /data
+COPY --from=ffmpeg /ffmpeg /usr/bin/ffmpeg
+COPY --from=ffmpeg /ffprobe /usr/bin/ffprobe
 COPY --from=build /out/injector /injector
 USER 1001:0
 ENTRYPOINT ["/injector"]

@@ -27,8 +27,8 @@ PublishPort=127.0.0.1:5432:5432
 Environment=POSTGRES_USER=colpali
 Environment=POSTGRES_PASSWORD=colpali
 Environment=POSTGRES_DB=colpali
-Volume=%h/.local/share/colpali-injector/postgres:/var/lib/postgresql/data
-Volume=%h/.local/share/colpali-injector/postgres-init/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+Volume=%h/.local/share/colpali-injector/postgres:/var/lib/postgresql/data:Z
+Volume=%h/.local/share/colpali-injector/postgres-init/init.sql:/docker-entrypoint-initdb.d/init.sql:ro,Z
 
 [Install]
 WantedBy=default.target

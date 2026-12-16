@@ -12,9 +12,11 @@ import (
 )
 
 type Page struct {
-	Number    int
-	ImagePath string
-	Text      string
+	Number      int
+	ImagePath   string
+	Text        string
+	TimestampMS int
+	HasTime     bool
 }
 
 func Pages(ctx context.Context, pdfPath, outDir string) ([]Page, error) {

@@ -34,36 +34,65 @@ func (s *Store) Close() {
 	s.pool.Close()
 }
 
-func (s *Store) UpsertPage(ctx context.Context, document, sha, source string, page int, text string) error {
-	_, err := s.pool.Exec(ctx, `
+type StoredChunk struct {
+	ID      string
+	Page    int
+	Ordinal int
+	Text    string
+}
+
+func (s *Store) ReplaceChunks(ctx context.Context, document, sha, source string, chunks []StoredChunk) ([]StoredChunk, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `
 		INSERT INTO documents (id, sha256, source_path)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (id) DO UPDATE SET sha256 = EXCLUDED.sha256, source_path = EXCLUDED.source_path`,
-		document, sha, source)
-	if err != nil {
-		return fmt.Errorf("document %s: %w", document, err)
+		document, sha, source); err != nil {
+		return nil, fmt.Errorf("document %s: %w", document, err)
 	}
-	_, err = s.pool.Exec(ctx, `
-		INSERT INTO chunks (id, document_id, page, text_content)
-		VALUES ($1, $2, $3, $4)
-		ON CONFLICT (id) DO UPDATE SET text_content = EXCLUDED.text_content`,
-		fmt.Sprintf("%s:%d", document, page), document, page, text)
-	if err != nil {
-		return fmt.Errorf("chunk %s page %d: %w", document, page, err)
+	if _, err := tx.Exec(ctx, `DELETE FROM chunks WHERE document_id = $1`, document); err != nil {
+		return nil, fmt.Errorf("delete chunks %s: %w", document, err)
 	}
-	return nil
+
+	ordinals := map[int]int{}
+	stored := make([]StoredChunk, 0, len(chunks))
+	for _, chunk := range chunks {
+		text := strings.TrimSpace(chunk.Text)
+		if text == "" || chunk.Page < 1 {
+			continue
+		}
+		ordinal := ordinals[chunk.Page]
+		ordinals[chunk.Page] = ordinal + 1
+		id := fmt.Sprintf("%s:%d:%d", document, chunk.Page, ordinal)
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO chunks (id, document_id, page, ordinal, text_content)
+			VALUES ($1, $2, $3, $4, $5)`,
+			id, document, chunk.Page, ordinal, text); err != nil {
+			return nil, fmt.Errorf("chunk %s: %w", id, err)
+		}
+		stored = append(stored, StoredChunk{ID: id, Page: chunk.Page, Ordinal: ordinal, Text: text})
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return stored, nil
 }
 
-func (s *Store) SetEmbedding(ctx context.Context, document string, page int, embedding []float64) error {
+func (s *Store) SetEmbedding(ctx context.Context, chunkID string, embedding []float64) error {
 	if len(embedding) != 384 {
 		return fmt.Errorf("embedding length %d, want 384", len(embedding))
 	}
 	_, err := s.pool.Exec(ctx, `
 		UPDATE chunks SET embedding = $1::vector
 		WHERE id = $2`,
-		vectorLiteral(embedding), fmt.Sprintf("%s:%d", document, page))
+		vectorLiteral(embedding), chunkID)
 	if err != nil {
-		return fmt.Errorf("embedding %s page %d: %w", document, page, err)
+		return fmt.Errorf("embedding %s: %w", chunkID, err)
 	}
 	return nil
 }
@@ -73,10 +102,11 @@ func (s *Store) SearchDense(ctx context.Context, embedding []float64, limit int)
 		return nil, fmt.Errorf("embedding length %d, want 384", len(embedding))
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT document_id, page, 1 - (embedding <=> $1::vector) AS score
+		SELECT document_id, page, MAX(1 - (embedding <=> $1::vector)) AS score
 		FROM chunks
 		WHERE embedding IS NOT NULL
-		ORDER BY embedding <=> $1::vector
+		GROUP BY document_id, page
+		ORDER BY score DESC
 		LIMIT $2`, vectorLiteral(embedding), limit)
 	if err != nil {
 		return nil, err
@@ -95,10 +125,14 @@ func vectorLiteral(values []float64) string {
 
 func (s *Store) Search(ctx context.Context, query string, limit int) ([]Hit, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT document_id, page,
-		       ts_rank(to_tsvector('english', text_content), plainto_tsquery('english', $1)) AS score
-		FROM chunks
-		WHERE to_tsvector('english', text_content) @@ plainto_tsquery('english', $1)
+		SELECT document_id, page, MAX(score) AS score
+		FROM (
+			SELECT document_id, page,
+			       ts_rank(to_tsvector('english', text_content), plainto_tsquery('english', $1)) AS score
+			FROM chunks
+			WHERE to_tsvector('english', text_content) @@ plainto_tsquery('english', $1)
+		) ranked
+		GROUP BY document_id, page
 		ORDER BY score DESC
 		LIMIT $2`, query, limit)
 	if err != nil {

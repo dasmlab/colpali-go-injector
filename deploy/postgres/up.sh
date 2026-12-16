@@ -4,6 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INIT_SQL="${ROOT}/init.sql"
+MIGRATE_SQL="${ROOT}/migrate.sql"
 DATA_DIR="${HOME}/.local/share/colpali-injector/postgres"
 STAGE_DIR="${HOME}/.local/share/colpali-injector/postgres-init"
 STAGE_SQL="${STAGE_DIR}/init.sql"
@@ -122,6 +123,12 @@ apply_init() {
         < "$INIT_SQL"
 }
 
+apply_migrate() {
+    podman exec -i -e PGPASSWORD=colpali "$CONTAINER" \
+        psql -h 127.0.0.1 -U colpali -d colpali -v ON_ERROR_STOP=1 \
+        < "$MIGRATE_SQL"
+}
+
 schema_ready() {
     local ok
     ok="$(podman exec -e PGPASSWORD=colpali "$CONTAINER" \
@@ -164,6 +171,8 @@ if ! schema_ready; then
     echo "ERROR: documents and chunks tables are missing" >&2
     exit 1
 fi
+
+apply_migrate
 
 echo "$IMAGE"
 echo "$HOST_PORT"

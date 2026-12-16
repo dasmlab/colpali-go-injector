@@ -37,6 +37,12 @@ spec:
                 secretKeyRef:
                   name: colpali-pg
                   key: DATABASE_URL
+            - name: GRANITE_URL
+              value: http://granite:8080
+            - name: DOCLING_URL
+              value: http://docling:8080
+            - name: WHISPER_URL
+              value: http://whisper:8080
             - name: DATA_DIR
               value: /data
             - name: QUESTIONS

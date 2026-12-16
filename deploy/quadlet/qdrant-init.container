@@ -1,0 +1,23 @@
+# Oneshot on the colpali bridge. Calls qdrant:6333, not the host port.
+# Idempotent. Does not get [Install] replaced by a long-running restart.
+
+[Unit]
+Description=Create Qdrant collection pages
+After=qdrant.service
+Requires=qdrant.service
+
+[Container]
+Image=registry.access.redhat.com/ubi9/python-312
+ContainerName=qdrant-init
+Network=colpali.network
+CgroupsMode=enabled
+Volume=%h/colpali-injector/deploy/quadlet/qdrant-init.py:/init.py:ro,Z
+Exec=python /init.py
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Restart=no
+
+[Install]
+WantedBy=default.target

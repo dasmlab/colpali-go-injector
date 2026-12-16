@@ -4,9 +4,12 @@ This directory runs upstream [Docs2DB](https://github.com/rhel-lightspeed/docs2d
 
 ```bash
 bash benchmarks/docs2db/run.sh
+bash benchmarks/docs2db/run.sh benchmarks/fixtures/corpus-v1
 ```
 
-The script writes `benchmarks/results/docs2db.jsonl`. One JSON object per question, best hit first:
+No argument scores `lab-notes.pdf` and writes `benchmarks/results/docs2db.jsonl`. A directory of PDFs is scored with that directory's `questions.jsonl` and writes `benchmarks/results/docs2db-corpus.jsonl`. Each run deletes `docs2db_content` under the work directory first, so an older PDF is not loaded again.
+
+The script writes `benchmarks/results/docs2db.jsonl` for the three-page fixture. One JSON object per question, best hit first:
 
 ```json
 {"id":"q1","hits":[{"document":"lab-notes.pdf","page":1,"score":0.0}]}
@@ -16,7 +19,7 @@ The script writes `benchmarks/results/docs2db.jsonl`. One JSON object per questi
 
 ## What the script runs
 
-Clones, if needed, live under `$HOME/.cache/docs2db` and `$HOME/.cache/docs2db-api`, not in this repo. `uv sync --no-dev` uses each repo's CPU PyTorch index. `CUDA_VISIBLE_DEVICES` is set empty so Docling and Granite stay on CPU. The script does not pass an NVIDIA device to Podman and does not set `HF_HUB_OFFLINE`.
+Clones, if needed, live under `$HOME/.cache/docs2db` and `$HOME/.cache/docs2db-api`, not in this repo. `uv sync --no-dev` uses each repo's CPU PyTorch index. `CUDA_VISIBLE_DEVICES` is set empty so this runner's Docling and Granite stay on CPU. The injector's Granite service is a separate GPU container. The script does not pass an NVIDIA device to Podman and does not set `HF_HUB_OFFLINE`.
 
 Docs2DB's own `postgres-compose.yml` publishes `127.0.0.1:5432`, which this lab already uses for `colpali-pg`. The script writes a private compose file under `$HOME/.cache/docs2db-bench` and starts `docs2db-bench-db` on `127.0.0.1:55432` (or the next free port in that range). It never publishes 5432, 6333, or 8000, and it removes that container on the way out, including after a failure. `DATABASE_URL` is unset so a shell value for `colpali-pg` is not reused.
 

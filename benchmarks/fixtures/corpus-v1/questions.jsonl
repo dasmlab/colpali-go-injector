@@ -1,0 +1,20 @@
+{"id": "p1", "text": "How long are snapshots retained?", "relevant_pages": [{"document": "backup-window.pdf", "page": 1}]}
+{"id": "p2", "text": "Where does WAL shipping go?", "relevant_pages": [{"document": "backup-window.pdf", "page": 2}]}
+{"id": "p3", "text": "When does the backup window open, and which day are full backups?", "relevant_pages": [{"document": "backup-window.pdf", "page": 3}, {"document": "backup-window.pdf", "page": 4}]}
+{"id": "p4", "text": "How often are restore drills?", "relevant_pages": [{"document": "backup-window.pdf", "page": 5}]}
+{"id": "p5", "text": "Which resource do training jobs use?", "relevant_pages": [{"document": "gpu-quota.pdf", "page": 1}]}
+{"id": "p6", "text": "How many GPUs may a project request?", "relevant_pages": [{"document": "gpu-quota.pdf", "page": 2}]}
+{"id": "p7", "text": "When do idle GPUs return to the pool?", "relevant_pages": [{"document": "gpu-quota.pdf", "page": 3}]}
+{"id": "p8", "text": "Are MIG slices offered?", "relevant_pages": [{"document": "gpu-quota.pdf", "page": 4}]}
+{"id": "p9", "text": "What is the device plugin?", "relevant_pages": [{"document": "gpu-quota.pdf", "page": 5}]}
+{"id": "p10", "text": "When do node images freeze?", "relevant_pages": [{"document": "patch-cadence.pdf", "page": 1}]}
+{"id": "p11", "text": "When do kernel patches ship?", "relevant_pages": [{"document": "patch-cadence.pdf", "page": 4}]}
+{"id": "p12", "text": "When is the reboot window?", "relevant_pages": [{"document": "patch-cadence.pdf", "page": 5}]}
+{"id": "d1", "text": "Which quarter has the tallest capacity bar?", "relevant_pages": [{"document": "rack-chart.pdf", "page": 1}]}
+{"id": "d2", "text": "Which color is the largest traffic slice?", "relevant_pages": [{"document": "rack-chart.pdf", "page": 2}]}
+{"id": "d3", "text": "Which host row is red?", "relevant_pages": [{"document": "rack-chart.pdf", "page": 3}]}
+{"id": "d4", "text": "Which port does the red link use?", "relevant_pages": [{"document": "cable-map.pdf", "page": 2}]}
+{"id": "d5", "text": "Which switch is marked with a star?", "relevant_pages": [{"document": "cable-map.pdf", "page": 3}]}
+{"id": "d6", "text": "Which path is dashed?", "relevant_pages": [{"document": "cable-map.pdf", "page": 4}]}
+{"id": "d7", "text": "Which pipeline stage is outlined?", "relevant_pages": [{"document": "badge-slide.pdf", "page": 2}]}
+{"id": "d8", "text": "Which rollout state is marked green?", "relevant_pages": [{"document": "badge-slide.pdf", "page": 3}]}

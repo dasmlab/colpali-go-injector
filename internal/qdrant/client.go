@@ -32,17 +32,21 @@ func New(base string) *Client {
 	}
 }
 
-func (c *Client) Upsert(ctx context.Context, id string, vectors [][]float64, document string, page int, sha, model string) error {
+func (c *Client) Upsert(ctx context.Context, id string, vectors [][]float64, document string, page int, sha, model string, timestampMS *int) error {
+	payload := map[string]any{
+		"document_id": document,
+		"page":        page,
+		"sha256":      sha,
+		"model":       model,
+	}
+	if timestampMS != nil {
+		payload["timestamp_ms"] = *timestampMS
+	}
 	body, err := jsonv2.Marshal(map[string]any{
 		"points": []map[string]any{{
-			"id":     id,
-			"vector": vectors,
-			"payload": map[string]any{
-				"document_id": document,
-				"page":        page,
-				"sha256":      sha,
-				"model":       model,
-			},
+			"id":      id,
+			"vector":  vectors,
+			"payload": payload,
 		}},
 	})
 	if err != nil {

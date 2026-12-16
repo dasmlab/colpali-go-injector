@@ -1,0 +1,22 @@
+FROM registry.access.redhat.com/ubi9/python-312
+
+USER 0
+
+# CUDA wheel. The CPU image stays services/granite/Containerfile.
+RUN pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128 \
+    && pip install --no-cache-dir \
+        'transformers==5.27.1' \
+        'fastapi==0.168.1' \
+        'uvicorn==0.58.0'
+
+ENV HF_HOME=/models \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /opt/app-root/src
+COPY app.py .
+
+EXPOSE 8080
+
+USER 0
+
+CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

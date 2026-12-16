@@ -7,9 +7,11 @@ from transformers import AutoModel, AutoTokenizer
 MODEL_ID = "ibm-granite/granite-embedding-30m-english"
 DIMENSIONS = 384
 
+DEVICE = "cuda:0" if torch.cuda.is_available() else "cpu"
+
 tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
 model = AutoModel.from_pretrained(MODEL_ID)
-model = model.to(dtype=torch.float32).eval()
+model = model.to(device=DEVICE, dtype=torch.float32).eval()
 
 if int(model.config.hidden_size) != DIMENSIONS:
     raise RuntimeError(
@@ -38,6 +40,7 @@ def health():
         "status": "ready",
         "model": MODEL_ID,
         "dimensions": DIMENSIONS,
+        "device": DEVICE,
     }
 
 
@@ -49,7 +52,7 @@ def embed(payload: EmbedRequest):
         truncation=True,
         max_length=512,
         return_tensors="pt",
-    )
+    ).to(DEVICE)
     with torch.inference_mode():
         hidden = model(**encoded).last_hidden_state
         vector = mean_pool(hidden, encoded["attention_mask"])[0].float()

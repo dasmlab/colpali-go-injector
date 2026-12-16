@@ -1,0 +1,22 @@
+FROM registry.access.redhat.com/ubi9/python-312
+
+USER 0
+
+ENV HF_HOME=/models \
+    PYTHONUNBUFFERED=1 \
+    CUDA_VISIBLE_DEVICES=""
+
+RUN pip install --no-cache-dir \
+        'faster-whisper==1.2.1' \
+        'av==16.1.0' \
+        'fastapi==0.168.1' \
+        'uvicorn==0.58.0'
+
+WORKDIR /opt/app-root/src
+COPY app.py .
+
+EXPOSE 8080
+
+USER 0
+
+CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

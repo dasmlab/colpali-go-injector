@@ -12,16 +12,20 @@ podman network exists colpali || podman network create colpali
 
 mkdir -p "$CACHE_DIR"
 
-podman build -t "$IMAGE" "${ROOT}/services/granite"
+podman build -f "${ROOT}/services/granite/Containerfile.cuda" -t "$IMAGE" "${ROOT}/services/granite"
 
-# Dedicated Granite cache. :Z is required while SELinux is enforcing.
-# No GPU device and no --userns=host.
+# GPU, same flags as the ColPali worker. The 2026-12-16 trial measured
+# 2948 MiB used with ColPali already loaded, and cosine 1.000 against CPU.
+# label=disable replaces :Z on this mount.
 podman run -d --replace --pull=never \
     --name "$CONTAINER" \
     --network colpali \
     --publish 127.0.0.1:8088:8080 \
+    --userns=host --user 0:0 \
+    --device nvidia.com/gpu=all \
+    --security-opt=label=disable \
     --env HF_HOME=/models \
-    --volume "${CACHE_DIR}:/models:Z" \
+    --volume "${CACHE_DIR}:/models" \
     "$IMAGE"
 
 ready=0
@@ -52,8 +56,11 @@ body="$(curl -fsS -X POST "$EMBED_URL" \
     -H 'Content-Type: application/json' \
     -d '{"text":"Granite embeds this short sentence."}')"
 
-python3 -c '
-import json, math, sys
+HEALTH="$health" python3 -c '
+import json, math, os, sys
+health = json.loads(os.environ["HEALTH"])
+if health.get("device") != "cuda:0":
+    raise SystemExit("expected device cuda:0, got %s" % health.get("device"))
 data = json.loads(sys.stdin.read())
 embedding = data["embedding"]
 if data.get("dimensions") != 384 or len(embedding) != 384:

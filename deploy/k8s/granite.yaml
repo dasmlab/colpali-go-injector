@@ -1,0 +1,66 @@
+# Granite on a GPU. Not applied. On a one-GPU node this exclusive
+# nvidia.com/gpu request cannot be scheduled beside colpali-api.
+# Podman shares one card with --device nvidia.com/gpu=all on both containers.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: granite
+  namespace: colpali
+  labels:
+    app: granite
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: granite
+  template:
+    metadata:
+      labels:
+        app: granite
+    spec:
+      containers:
+        - name: granite
+          image: localhost/granite-embed:0.1
+          imagePullPolicy: Never
+          env:
+            - name: HF_HOME
+              value: /models
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: granite
+  namespace: colpali
+  labels:
+    app: granite
+spec:
+  type: ClusterIP
+  selector:
+    app: granite
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

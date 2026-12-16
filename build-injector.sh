@@ -27,8 +27,13 @@ podman run --rm --network "$NETWORK" --user 0:0 \
     -e QDRANT_URL="${QDRANT_URL:-http://qdrant:6333}" \
     -e DATABASE_URL="${DATABASE_URL:-postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable}" \
     -e GRANITE_URL="${GRANITE_URL:-http://granite:8080}" \
+    -e DOCLING_URL="${DOCLING_URL:-http://docling:8080}" \
+    -e WHISPER_URL="${WHISPER_URL:-http://whisper:8080}" \
     -e DATA_DIR=/data \
-    -e QUESTIONS=/fixtures/questions.jsonl \
+    -e QUESTIONS="${QUESTIONS:-/fixtures/questions.jsonl}" \
+    -e RESULTS="${RESULTS:-}" \
+    -e HITS="${HITS:-}" \
     -v "$PWD/benchmarks/fixtures:/fixtures:ro,Z" \
+    -v "$PWD/benchmarks/results:/results:Z" \
     -v "$WORK_DIR:/data:Z" \
     "$IMAGE" "$@"

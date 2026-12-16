@@ -1,0 +1,58 @@
+# Docling. CPU. Not applied.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docling
+  namespace: colpali
+  labels:
+    app: docling
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: docling
+  template:
+    metadata:
+      labels:
+        app: docling
+    spec:
+      containers:
+        - name: docling
+          image: localhost/docling:0.1
+          imagePullPolicy: Never
+          env:
+            - name: HF_HOME
+              value: /models
+            - name: CUDA_VISIBLE_DEVICES
+              value: ""
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: docling
+  namespace: colpali
+  labels:
+    app: docling
+spec:
+  type: ClusterIP
+  selector:
+    app: docling
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -9,6 +9,21 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PDF="$ROOT/benchmarks/fixtures/lab-notes.pdf"
 QUESTIONS="$ROOT/benchmarks/fixtures/questions.jsonl"
 RESULTS="$ROOT/benchmarks/results/docs2db.jsonl"
+CORPUS=""
+if [ -n "${1:-}" ]; then
+    if [ -d "$1" ]; then
+        CORPUS="$(cd "$1" && pwd)"
+        QUESTIONS="${2:-$CORPUS/questions.jsonl}"
+        PDF=""
+        DOCUMENT=""
+        RESULTS="$ROOT/benchmarks/results/docs2db-corpus.jsonl"
+    else
+        PDF="$1"
+        DOCUMENT="$(basename "$PDF")"
+        QUESTIONS="${2:-$QUESTIONS}"
+        RESULTS="${3:-$RESULTS}"
+    fi
+fi
 CACHE="${DOCS2DB_CACHE:-$HOME/.cache}"
 SRC="${DOCS2DB_SRC:-$CACHE/docs2db}"
 API="${DOCS2DB_API_SRC:-$CACHE/docs2db-api}"
@@ -18,7 +33,9 @@ PROJECT="docs2db-bench"
 DB_USER="docs2db"
 DB_PASSWORD="docs2db"
 DB_NAME="ragdb"
-DOCUMENT="lab-notes.pdf"
+if [ -z "$CORPUS" ] && [ -z "${DOCUMENT:-}" ]; then
+    DOCUMENT="lab-notes.pdf"
+fi
 
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -67,7 +84,11 @@ cleanup() {
     fi
 }
 
-if [ ! -f "$PDF" ] || [ ! -f "$QUESTIONS" ]; then
+if [ -n "$CORPUS" ]; then
+    if ! compgen -G "$CORPUS/*.pdf" >/dev/null || [ ! -f "$QUESTIONS" ]; then
+        blocker "corpus directory needs PDFs and questions.jsonl"
+    fi
+elif [ ! -f "$PDF" ] || [ ! -f "$QUESTIONS" ]; then
     blocker "fixture PDF or questions.jsonl is missing"
 fi
 if ! command -v podman >/dev/null 2>&1; then
@@ -87,7 +108,9 @@ if ! podman compose version >/dev/null 2>&1; then
     blocker "podman compose has no provider. docs2db db-start cannot create its database."
 fi
 
-# Hide every GPU from this process and its children. Do not pass a device to podman.
+# Ingest and chunk stay on CPU. The docs2db venv installs the CPU torch wheel,
+# so the embed step cannot move to the GPU by unsetting this variable.
+# The injector's Granite service is the GPU path.
 export CUDA_VISIBLE_DEVICES=""
 unset NVIDIA_VISIBLE_DEVICES || true
 # Leave model downloads enabled. Never export HF_HUB_OFFLINE.
@@ -115,8 +138,12 @@ case "$PORT" in
 esac
 
 mkdir -p "$WORK/sources" "$ROOT/benchmarks/results"
-rm -rf "$WORK/sources/"*
-cp "$PDF" "$WORK/sources/$DOCUMENT"
+rm -rf "$WORK/sources/"* "$WORK/docs2db_content"
+if [ -n "$CORPUS" ]; then
+    cp "$CORPUS"/*.pdf "$WORK/sources/"
+else
+    cp "$PDF" "$WORK/sources/$DOCUMENT"
+fi
 COMPOSE_FILE="$WORK/postgres-compose.yml"
 cat >"$COMPOSE_FILE" <<EOF
 name: ${PROJECT}
@@ -185,7 +212,8 @@ fi
 DOCS2DB="$SRC/.venv/bin/docs2db"
 (
     cd "$WORK"
-    echo "Ingesting ${DOCUMENT}"
+    echo "Ingesting sources under ${WORK}/sources"
+    ingest_started=$(date +%s)
     "$DOCS2DB" ingest "$WORK/sources"
     # This fixture uses one font size, so Docling labels the body sentence on
     # each page as a section header. HybridChunker then emits no chunks.
@@ -206,8 +234,9 @@ for path in root.glob("**/source.json"):
             changed += 1
     path.write_text(json.dumps(data, indent=2) + "\n")
 if changed == 0:
-    raise SystemExit(f"no body lines to relabel under {root}")
-print(f"relabeled {changed} body lines")
+    print(f"no section headers to relabel under {root}")
+else:
+    print(f"relabeled {changed} body lines")
 PY
     echo "Chunking without an LLM (--skip-context). Ollama is not part of this run."
     "$DOCS2DB" chunk --skip-context
@@ -223,7 +252,7 @@ PY
     if [ "$chunk_count" -eq 0 ]; then
         blocker "Docling stored every line of ${DOCUMENT} as a section_header (pages 1-3, six lines). Docs2DB's HybridChunker keeps headings as context and emits a chunk only when body text follows, and always_emit_headings is not available on the docs2db chunk command. Embed has no vectors, load has nothing to insert, and docs2db-api has no rows to search. No ${RESULTS} was written."
     fi
-    echo "Embedding on CPU (CUDA_VISIBLE_DEVICES is empty)."
+    echo "Embedding on CPU. The docs2db venv torch wheel has no CUDA. The injector Granite service is the GPU embedder."
     # This Granite checkpoint emits bfloat16. numpy() rejects that dtype.
     "$SRC/.venv/bin/python" - "$SRC/src/docs2db/embeddings.py" <<'PY'
 import sys
@@ -243,6 +272,7 @@ PY
     "$DOCS2DB" embed --workers 1
     echo "Loading into the private database."
     "$DOCS2DB" load --host 127.0.0.1 --port "$PORT" --db "$DB_NAME" --user "$DB_USER" --password "$DB_PASSWORD"
+    echo "Docs2DB ingest seconds $(( $(date +%s) - ingest_started ))"
 )
 
 echo "Asking the fixture questions through docs2db-api."
@@ -255,6 +285,22 @@ from pathlib import Path
 from docs2db_api.rag.engine import RAGConfig, UniversalRAGEngine
 
 questions_path, results_path, document_name = sys.argv[1:]
+
+
+def pdf_name(value):
+    if isinstance(value, str) and value.lower().endswith(".pdf"):
+        return Path(value).name
+    if isinstance(value, dict):
+        for child in value.values():
+            found = pdf_name(child)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for child in value:
+            found = pdf_name(child)
+            if found:
+                return found
+    return ""
 
 
 def pages_of(value):
@@ -282,13 +328,17 @@ async def ask(engine, question):
                 f"docs2db-api hit has no 1-based page_no in chunk metadata: {preview}"
             )
         score = float(doc["similarity_score"])
+        name = pdf_name(doc) or document_name
+        if not name:
+            raise SystemExit("docs2db-api hit has no pdf name")
         for page in set(pages):
-            previous = best.get(page)
+            key = (name, page)
+            previous = best.get(key)
             if previous is None or score > previous:
-                best[page] = score
+                best[key] = score
     hits = [
-        {"document": document_name, "page": page, "score": score}
-        for page, score in sorted(best.items(), key=lambda item: item[1], reverse=True)
+        {"document": name, "page": page, "score": score}
+        for (name, page), score in sorted(best.items(), key=lambda item: item[1], reverse=True)
     ]
     return hits
 

@@ -1,0 +1,58 @@
+# CPU transcript. Not applied.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whisper
+  namespace: colpali
+  labels:
+    app: whisper
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: whisper
+  template:
+    metadata:
+      labels:
+        app: whisper
+    spec:
+      containers:
+        - name: whisper
+          image: localhost/whisper:0.1
+          imagePullPolicy: Never
+          env:
+            - name: HF_HOME
+              value: /models
+            - name: CUDA_VISIBLE_DEVICES
+              value: ""
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whisper
+  namespace: colpali
+  labels:
+    app: whisper
+spec:
+  type: ClusterIP
+  selector:
+    app: whisper
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -11,6 +11,9 @@ The namespace is `colpali`. In-namespace DNS uses the same hostnames as the `col
 | `colpali-gateway.yaml` | Deployment plus ClusterIP Service `colpali-gateway` port 8000 | `localhost/colpali-gateway:0.1` |
 | `qdrant.yaml` | Deployment plus ClusterIP Service `qdrant` ports 6333 and 6334 | `docker.io/qdrant/qdrant:v1.20.4-unprivileged` |
 | `postgres.yaml` | Secret, ConfigMap, Deployment `colpali-pg`, ClusterIP Service port 5432 | `docker.io/pgvector/pgvector:pg16` |
+| `granite.yaml` | Deployment plus ClusterIP Service `granite` port 8080 | `localhost/granite-embed:0.1` |
+| `docling.yaml` | Deployment plus ClusterIP Service `docling` port 8080 | `localhost/docling:0.1` |
+| `whisper.yaml` | Deployment plus ClusterIP Service `whisper` port 8080 | `localhost/whisper:0.1` |
 | `injector-job.yaml` | Job, not a Deployment | `localhost/colpali-injector:0.1` |
 | `pvc.example.yaml` | Commented PVCs only | |
 
@@ -18,7 +21,7 @@ The namespace is `colpali`. In-namespace DNS uses the same hostnames as the `col
 
 ## What matches the running containers
 
-The GPU worker requests `nvidia.com/gpu: 1` and stays at one replica. Podman passes `--device nvidia.com/gpu=all` to that single container. The pod runs as uid 0, matching `--user 0:0`. It publishes no host port. The Service is ClusterIP. `HF_HUB_OFFLINE` is not set. The model cache mounts at `/models` from an `emptyDir`. The Podman cache is `$HOME/.cache/colpali`. `pvc.example.yaml` has a commented `colpali-models` claim.
+The GPU worker requests `nvidia.com/gpu: 1` and stays at one replica. `granite.yaml` requests the same exclusive device. On a one-GPU node those two pods cannot both be scheduled. Podman shares one card by passing `--device nvidia.com/gpu=all` to ColPali and to Granite. Docling and Whisper request no GPU. The pod runs as uid 0, matching `--user 0:0`. It publishes no host port. The Service is ClusterIP. `HF_HUB_OFFLINE` is not set. The model cache mounts at `/models` from an `emptyDir`. The Podman cache is `$HOME/.cache/colpali`. `pvc.example.yaml` has a commented `colpali-models` claim.
 
 The gateway sets `COLPALI_UPSTREAM=http://colpali-api:8000` and requests no GPU. Podman publishes `127.0.0.1:8000`. The Service is ClusterIP on port 8000 and does not bind that host address.
 

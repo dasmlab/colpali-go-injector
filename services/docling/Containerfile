@@ -1,0 +1,31 @@
+FROM registry.access.redhat.com/ubi9/python-312
+
+USER 0
+
+# CPU torch first, then Docling, so pip does not pull a CUDA wheel.
+# Layout models stay on CPU. ColPali keeps the GPU.
+ENV CUDA_VISIBLE_DEVICES="" \
+    HF_HOME=/models \
+    PYTHONUNBUFFERED=1
+
+# Pin the CPU wheels together. A PyPI torchvision wheel does not match this torch
+# and AutoImageProcessor then fails to import.
+RUN printf '%s\n' 'torch==2.16.0+cpu' 'torchvision==0.29.2+cpu' > /tmp/constraints.txt \
+    && pip install --no-cache-dir \
+        --index-url https://download.pytorch.org/whl/cpu \
+        --extra-index-url https://pypi.org/simple \
+        --constraint /tmp/constraints.txt \
+        'torch==2.16.0+cpu' \
+        'torchvision==0.29.2+cpu' \
+        'docling==2.157.0' \
+        'fastapi==0.168.1' \
+        'uvicorn==0.58.0'
+
+WORKDIR /opt/app-root/src
+COPY app.py .
+
+EXPOSE 8080
+
+USER 0
+
+CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

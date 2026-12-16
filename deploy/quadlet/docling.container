@@ -1,0 +1,22 @@
+# Docling chunks. CPU only, so ColPali keeps the card.
+
+[Unit]
+Description=Docling chunk service
+After=colpali-network.service
+
+[Container]
+Image=localhost/docling:0.1
+ContainerName=docling
+Network=colpali.network
+Pull=never
+CgroupsMode=enabled
+Environment=HF_HOME=/models
+Environment=CUDA_VISIBLE_DEVICES=
+PublishPort=127.0.0.1:8089:8080
+Volume=%h/.cache/docling:/models:Z
+
+[Service]
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

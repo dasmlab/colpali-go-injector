@@ -2,7 +2,7 @@
 
 Checkpoint: 2026-12-16. This is the injector design: containers, wire format, stores, and the phase gates.
 
-The Go injector runs only from a Containerfile, talks to the ColPali GPU worker through the Gin front, and ingests a PDF as page images plus text. That path is up, including Qdrant, Postgres, a CPU Granite arm, a motion-JPEG sample, and a Docs2DB hit file on the same three questions. Still open: Docling as a service in this repo, H.264, latency on a larger corpus, and applying the Quadlet units and Kubernetes manifests.
+The Go injector runs only from a Containerfile, talks to the ColPali GPU worker through the Gin front, and ingests a PDF as page images plus text. That path is up, including Qdrant, Postgres, a GPU Granite arm, a motion-JPEG sample, and a Docs2DB hit file on the same three questions. Still open: Docling as a service in this repo, H.264, latency on a larger corpus, and applying the Quadlet units and Kubernetes manifests.
 
 ## What works
 
@@ -109,7 +109,7 @@ What already counts as media is the page picture: Poppler writes a PNG, and that
 
 Video fits the model we have by sampling frames and sending each frame through that same image route, stored like a page (`document`, frame number, sha256). Audio does not. A transcript can join the text arm. An audio embedding needs another model and another collection, beside ColPali, and it has to share document and time identity so fusion can still cite one hit.
 
-Phase 10 starts with a short video and the existing image route. Audio waits on a chosen model.
+`lab-clip.mjpeg` and `lab-clip.mp4` both take that image route. The MP4 path samples frames with a pinned static ffmpeg, reads each frame with Docling, and joins a CPU transcript to that sample. An audio embedding collection stays out of 0.0.2.
 
 ## Execution
 
