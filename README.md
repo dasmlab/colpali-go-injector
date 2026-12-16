@@ -74,7 +74,8 @@ The spoken question is not a visual question. The visual list did not put sample
 | Doc | What it is |
 | --- | --- |
 | [INJECTOR-PLAN.md](INJECTOR-PLAN.md) | Design, diagrams, and the choices that are locked |
-| [PLANS.md](PLANS.md) | The five plans that make up 0.0.2 |
+| [PLANS.md](PLANS.md) | 0.0.2 as shipped, then the 0.0.3 corpus comparison and the 0.0.4 live folder |
+| [docs/RESULTS.md](docs/RESULTS.md) | What the results page may publish, and what is still unfinished |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Host packages, GPU flags, image versions |
 | [docs/LAB.md](docs/LAB.md) | What this VM measured, and what is still open |
 | [benchmarks/README.md](benchmarks/README.md) | Fixtures, the scorer, and how to repeat a run |

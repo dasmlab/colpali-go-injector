@@ -1,0 +1,7 @@
+dataset=vectara/open_ragbench
+revision=63f6b052ff83508b08e242db42263ee708815c26
+path=pdf/arxiv
+stage=A
+golden=40
+hard_negatives=40
+questions=302

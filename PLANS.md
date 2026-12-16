@@ -1,5 +1,7 @@
 # Next plans
 
+0.0.2 is tagged. The five plans below, through the 0.0.2 cut, are the record of that release. 0.0.3 and 0.0.4 follow that cut.
+
 These five plans are the scope of the 0.0.2 release. 0.0.1 already renders a PDF, embeds pages with ColPali on the GPU, stores multivectors in Qdrant, stores page text and a CPU Granite vector in Postgres, and has a Docs2DB hit file for the same three questions. Every mode scored 1.000 on that fixture. That number stays in the README as the wiring check. 0.0.2 does not replace it.
 
 ```mermaid
@@ -345,3 +347,159 @@ Ship the tag when every row below is true. The 0.0.1 table stays in the README a
 | 5 | Plan 1 | PDF hit files for the injector and for Docs2DB both exist. The new table sits beside the 0.0.1 wiring check and names the Granite device |
 
 The release notes list those five gates, the Granite device, and the media path (sampled H.264, Docling OCR, CPU transcript, no audio embedding, no caption model). They do not say the injector beat Docs2DB. Kubernetes manifests are updated as files and are not applied. The tag is cut only after this list is true.
+
+## 0.0.3 and 0.0.4
+
+0.0.3 is a measurement release. It runs this injector beside Granite-on-GPU and beside Docs2DB on the public Open RAG Bench set and publishes the table. 0.0.4 is the larger release: a folder you drop rich media into, searchable while the ingest is still going, with Granite embedding the new words and ColPali embedding the new frames. 0.0.4 waits until the 0.0.3 slice has been scored. One ColPali process cannot ingest a benchmark and watch a folder at the same time.
+
+```mermaid
+flowchart LR
+  bench["0.0.3\nOpen RAG Bench table"]
+  watch["0.0.4\nDrop folder"]
+  live["0.0.4\nQuery during ingest"]
+  mcp["0.0.4\nLocal search tool"]
+  bench --> watch
+  watch --> live
+  live --> mcp
+```
+
+Shared rules from 0.0.2 still hold. Rootless Podman. One ColPali process, with Granite sharing that card. Docling and Whisper stay on CPU. Docs2DB keeps the CPU torch wheel in its own virtualenv. Fusion stays reciprocal rank fusion, k=60. The lab-notes 1.000 table and the corpus-v1 table stay where they are. Video still stays out of any Docs2DB hit file.
+
+## 0.0.3. Open RAG Bench, side by side
+
+### Outcome
+
+A third results table. Same PDFs and same questions through the injector and through Docs2DB. The injector columns are visual, text, dense, and fused. Dense is Granite 30M on the GPU. The Docs2DB column is that project's own chunker, Granite 30M, pgvector, and rerank, on CPU. The caption names both devices. The table is split by how the question was written: text, text plus a figure, text plus a table, and text plus both. Recall@5, MRR, and nDCG@5 are reported twice: once for the paper, and once for the page. Query latency p50 and p95 are printed for the injector. Docs2DB ingest time is its own line.
+
+### What the corpus actually is
+
+The note that pointed here said 1,000 questions. The published set is larger than that, and the labels are not pages.
+
+[vectara/open-rag-bench](https://github.com/vectara/open-rag-bench) is the generator. The files we score are the Hugging Face dataset [vectara/open_ragbench](https://huggingface.co/datasets/vectara/open_ragbench): 1,000 arXiv PDFs (400 are the golden paper for at least one question, 600 are hard negatives), and 3,045 questions. Of those questions, 1,914 are text, 763 need a figure, 148 need a table, and 220 need both. `qrels.json` marks one paper id and one section index. It does not mark a PDF page. `pdf_urls.json` is how the PDFs are fetched. The corpus JSON already holds extracted text, markdown tables, and base64 images. We ingest the PDFs themselves, because ColPali reads pixels and Docs2DB ingests PDFs. The JSON is the label source.
+
+Pin the Hugging Face revision in `benchmarks/fixtures/open-rag/PIN`. The downloaded PDFs and the dataset cache stay out of git. The question file, the paper list, and the section-to-page crosswalk are committed.
+
+### Two scores, because a section is not a page
+
+Document score: a hit counts when the paper id matches. Pages inside that paper collapse to one document, highest score kept. This score does not need a page map, and it is the score that uses the hard negatives. A run that omits the hard negatives makes this number easier, so the table names how many hard negatives were in the index.
+
+Page score: after ingest, align each labeled section to pages by overlap with that page's Docling text. A page is relevant when the overlap clears a fixed threshold written in the crosswalk file. A question whose section never clears the threshold stays in the document score and drops out of the page score. The page table prints how many questions were dropped. Five papers are checked by hand before the threshold is frozen. A section index is never treated as a page number.
+
+`benchmarks/score` keeps the `{document, page}` metrics used for lab-notes and corpus-v1. The Open RAG adapter is a separate command. It does not rewrite those two hit files.
+
+### Slice, then the rest
+
+Stage A is the release gate. Forty golden papers, chosen so each of the four question sources appears, every question that cites those papers, and forty hard-negative papers. Ingest that set with the injector. Replay lab-notes and require 1.000 again. Bench it. Run Docs2DB on the same PDFs, still on its private database, still refusing ports 5432, 6333, and 8000. Score both hit files. That pair of files is enough to publish the table, labeled Stage A.
+
+Stage B adds the remaining golden papers and the remaining hard negatives. If both Stage B hit files exist before the tag, the README table is Stage B and says so. If they do not, the README table stays Stage A and says the rest was not in the index. A thousand papers at the 0.0.2 embed rate is an overnight run on this 6 GiB card. The tag does not wait on an unfinished overnight run, and it does not describe a slice as the full benchmark.
+
+### Steps
+
+1. Record the dataset revision. Convert `queries.json` and `qrels.json` into a question file that keeps `type` and `source`.
+2. Download the Stage A PDFs from `pdf_urls.json`.
+3. Ingest them. Build the crosswalk. Hand-check five papers. Freeze the overlap threshold.
+4. Replay the lab-notes bench. Then bench Stage A to `benchmarks/results/open-rag-injector.jsonl`.
+5. Run Docs2DB on the same directory to `benchmarks/results/open-rag-docs2db.jsonl` and score it with the same adapter.
+6. If the card and the disk still have room, repeat for Stage B.
+7. Put the table in the README only after both hit files for that stage exist.
+
+### Gates
+
+- Lab-notes replay is still 1.000 on visual, text, dense, and fused.
+- corpus-v1 hit files are unchanged.
+- Every published question has a paper id that was ingested.
+- The page table states how many questions the crosswalk dropped.
+- The README names the stage, the Granite device on each side, and the four sources. It has no sentence that says one system retrieves better.
+- Docs2DB's virtualenv is still the CPU wheel.
+
+### Risks
+
+Section text can sit on a different page from the figure it describes. Those questions fall out of the page score and remain in the document score. That is the honest split: the figure questions are where ColPali has a chance to name a page the text arms miss, and the text questions are where Granite and Docs2DB are the fair comparison. Docs2DB on Stage B holds the CPU for a long time. Qdrant will grow by about half a megabyte of multivector per page. Watch the disk before Stage B.
+
+### Out of scope
+
+Generating an answer from `answers.json`. Submitting to Open RAG Eval. Query rewriting, a learned fusion weight, and moving the Docs2DB embed onto the GPU. Video and audio. A folder watcher. MCP.
+
+## 0.0.4. A folder that updates the index while you ask
+
+### Outcome
+
+Drop a PDF, a still, or a video into a directory on this VM. The injector picks it up and indexes it without a person running `build-injector.sh`. A question asked while that ingest is still running sees the pages and the frames that have already landed. Granite embeds each new OCR line and each new transcript line as they are written. ColPali embeds each new page and each new frame. The model weights do not change. A local search tool, on the gateway that already listens at `127.0.0.1:8000`, returns the ranked hits with the chunk text and, for a frame, the timestamp. A caller that never sees the pixels still gets the words Granite ranked.
+
+This is the shape from the 0.0.2 notes. Rich media, including a training video you do not have time to watch, becomes searchable as it arrives. Granite is the text arm of that index, which is the part that makes the company model carry the new words. The visual arm stays ColPali. Docs2DB is not asked to ingest the video.
+
+### Starting point
+
+0.0.2 ingests when a person passes one path to `build-injector.sh`. An MP4 is one frame a second, at most eight frames, then Docling and a CPU transcript, joined onto those frames. A second ingest of an unchanged file skips. The gateway is a proxy to ColPali. It does not search Qdrant or Postgres. There is no MCP server and no directory watch. The 8-frame cap was a GPU budget for a three-second clip. A twenty-minute video under that cap is eight seconds of picture.
+
+### Decisions to freeze before the code
+
+The frame budget becomes one frame every ten seconds, at most 32 frames, for a file longer than eight seconds. The three-second lab clip still embeds its three frames. The transcript is extracted for the whole file and attached only to samples whose window contains the phrase. Thirty-two frames is the GPU budget for one video on this card. A longer file is a coarser scan, and the README says so.
+
+The first frames are upserted before the later frames exist. A query during ingest reads whatever is already in Qdrant and Postgres. It does not wait for the file to finish. When the file finishes, the manifest is written and a second pass skips completed frames.
+
+The config line is a path. Anything on that path is indexed. The watcher follows create, update, and delete. Create and update ingest. Delete removes that document's Qdrant points and Postgres chunks. The first path on this VM is `$HOME/.local/share/colpali-injector/inbox`. Files move to a `done` directory after the manifest is written. A file that fails stays in `failed` with the ingest log line beside it. The watcher is a user service. It is not a dnf package and it is not a cluster. Inference stays on this machine, using the ColPali, Granite, Docling, and Whisper caches already on disk. A query does not call a hosted model. That is the air-gapped shape: the files and the index do not leave the box.
+
+### Callable MCP
+
+The MCP server for RHEL (`linux-mcp-server`, the GA server in the RHEL extensions repository) is a diagnostics server. Its tools read logs, services, and Performance Co-Pilot. It has no slot where we register a retrieval index, and we do not patch that binary.
+
+What Goose, Claude Code, and the same client that already loads the RHEL server can do is load a second MCP server. 0.0.4 adds that server, `colpali-mcp`. One tool, `search`. Arguments are the question and a limit. Each row is document, page, timestamp when the hit has one, snippet, score, and mode. The list is the fused list. The snippet is the chunk text Granite ranked, so a caller that never sees pixels still gets the words. The tool does not generate a paragraph.
+
+Two transports, one implementation. stdio, so a client config can name the command the way it names `linux-mcp-server`. Loopback HTTP on the gateway that already listens at `127.0.0.1:8000`, so a client that only accepts a URL can point at this machine. A question through either transport returns the same top hit as `bench` on the three lab-notes questions. Granite is the embedding model inside that search. The README shows a Goose snippet with both servers and says the RHEL server is not modified.
+
+### What we measure
+
+One video of a few minutes, with a sentence spoken at a known moment and the same words drawn on that frame. Ask that question before the watcher sees the file, again after the first frames are in, and again when ingest completes. The table has three rows (before, during, after) and the four injector lists. The during row is the release gate: the spoken moment is already rank 1 on dense or on visual before the process exits. Granite's column moving from a miss to a hit is the demonstration that the new words landed in the company embedder. ColPali's column is the picture. Fused is both.
+
+The lab-notes bench is replayed after the watcher has run, and it is still 1.000. Docs2DB is not in this table.
+
+### Steps
+
+1. Freeze the 32-frame budget in `internal/render/ffmpeg.go`. Re-ingest `lab-clip.mp4` and confirm it still embeds 3 and skips 3.
+2. Add the inbox watcher. Drop `lab-notes.pdf` in and confirm the manifest matches a manual ingest.
+3. Upsert each frame as it is embedded, and write the manifest at the end.
+4. Add `search` on stdio and on the gateway. A question through either one returns the same top hit as `bench` for the three lab-notes questions. Write the Goose snippet that loads `linux-mcp-server` and `colpali-mcp` side by side.
+5. Run the before, during, and after questions on the longer clip. Publish that small table.
+6. Replay lab-notes.
+
+### Gates
+
+- `lab-clip.mp4` still embeds 3 frames under the new budget.
+- A PDF dropped in the inbox reaches `INGEST COMPLETE` without a manual command.
+- The during-query hits the labeled moment on dense or on visual.
+- The MCP row and the gateway row for that question name the same document and page.
+- Lab-notes is still 1.000.
+- The README says the weights are unchanged, names the 32-frame budget, and keeps video out of the Docs2DB table.
+
+### Risks
+
+A watcher and a bench that both embed will serialize on the one ColPali process. The watcher waits its turn. It does not start a second worker. A video with no speech and no writing still has frames in Qdrant and an empty Granite chunk. The during row will show a visual hit and an empty text arm, and the writeup says that. Whisper on a long file is a CPU cost after the frames are chosen. The transcript can arrive later than the frames. The during row is allowed to be visual-only if the transcript has not returned yet, and the after row is where the Granite column must move.
+
+### Out of scope
+
+Changing Granite's weights, a training loop, and any description of this as self-training. A caption model for frames with no writing. An audio-vector collection. A multi-user service, a dnf install, and applying the Kubernetes manifests. Docs2DB on the video. Raising the frame budget past 32 on this card.
+
+## 0.0.3 cut
+
+| Order | Piece | Finished when |
+| --- | --- | --- |
+| 1 | Pin and adapter | The question file keeps `source` and `type`, and the dataset revision is in `PIN` |
+| 2 | Stage A ingest | The forty golden papers and forty hard negatives are in Qdrant and Postgres, and lab-notes is still 1.000 |
+| 3 | Crosswalk | Five papers match by hand, and the page table counts the questions it dropped |
+| 4 | Both hit files | Injector and Docs2DB are scored with the same adapter |
+| 5 | README | The table names the stage, the four sources, and both Granite devices |
+
+Stage B is the same table on the full 1,000 papers when that ingest finishes. It is not required to cut the tag.
+
+## 0.0.4 cut
+
+| Order | Piece | Finished when |
+| --- | --- | --- |
+| 1 | Frame budget | The lab clip still embeds 3. A longer file stops at 32 frames |
+| 2 | Inbox | A dropped PDF ingests with no manual command |
+| 3 | Live upsert | A query during ingest sees frames that have landed |
+| 4 | Search tool | stdio and gateway search return the same top hit on lab-notes, beside an unmodified RHEL MCP server |
+| 5 | During row | The spoken moment is rank 1 on dense or visual before ingest exits |
+
+The 0.0.4 notes say the index updates while the file is ingested and the weights do not. They do not say the injector beat Docs2DB.
