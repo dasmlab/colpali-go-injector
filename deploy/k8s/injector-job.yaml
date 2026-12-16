@@ -1,0 +1,62 @@
+# One-shot injector. Not a Deployment. Do not apply this file from the task
+# that wrote it.
+#
+# Default args are connect. For the other commands, replace args:
+#   ingest: ["ingest", "/fixtures/lab-notes.pdf"]
+#   bench: ["bench"]
+# The Podman job bind-mounts benchmarks/fixtures read-only at /fixtures.
+# The emptyDir below does not contain those files.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: colpali-injector
+  namespace: colpali
+  labels:
+    app: colpali-injector
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: colpali-injector
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: injector
+          image: localhost/colpali-injector:0.1
+          imagePullPolicy: Never
+          args:
+            - connect
+          env:
+            - name: COLPALI_URL
+              value: http://colpali-gateway:8000
+            - name: QDRANT_URL
+              value: http://qdrant:6333
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: colpali-pg
+                  key: DATABASE_URL
+            - name: DATA_DIR
+              value: /data
+            - name: QUESTIONS
+              value: /fixtures/questions.jsonl
+          securityContext:
+            # podman --user 0:0 so the job can write /data. No GPU.
+            runAsUser: 0
+            runAsGroup: 0
+          volumeMounts:
+            - name: fixtures
+              mountPath: /fixtures
+              readOnly: true
+            - name: work
+              mountPath: /data
+      volumes:
+        - name: fixtures
+          emptyDir: {}
+        - name: work
+          emptyDir: {}
+          # Podman bind-mounts $HOME/.local/share/colpali-injector/work at
+          # /data with :Z. Replace emptyDir with:
+          # persistentVolumeClaim:
+          #   claimName: colpali-injector-work

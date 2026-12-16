@@ -1,0 +1,20 @@
+# Template for ~/.config/containers/systemd/colpali-gateway.container.
+# Do not install this file from the task that wrote it. See README.md.
+#
+# Matches the colpali-gateway podman run in build-colpali-service.sh.
+# No GPU, no user-namespace override. The image user is 1001:0.
+
+[Unit]
+Description=ColPali Gin gateway
+After=colpali-network.service colpali-api.service
+
+[Container]
+Image=localhost/colpali-gateway:0.1
+ContainerName=colpali-gateway
+Network=colpali.network
+CgroupsMode=enabled
+Environment=COLPALI_UPSTREAM=http://colpali-api:8000
+PublishPort=127.0.0.1:8000:8000
+
+[Install]
+WantedBy=default.target

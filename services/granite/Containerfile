@@ -1,0 +1,27 @@
+FROM registry.access.redhat.com/ubi9/python-312
+
+USER 0
+
+# CPU wheel index only. torch==2.15.0+cpu does not match the CUDA build on PyPI.
+RUN pip install --no-cache-dir \
+        --index-url https://download.pytorch.org/whl/cpu \
+        --extra-index-url https://pypi.org/simple \
+        'torch==2.15.0+cpu' \
+    && pip install --no-cache-dir \
+        'transformers==5.27.1' \
+        'fastapi==0.168.1' \
+        'uvicorn==0.58.0'
+
+ENV HF_HOME=/models \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /opt/app-root/src
+COPY app.py .
+
+EXPOSE 8080
+
+# Stay uid 0. Rootless Podman maps that to the host user, so /models is writable
+# without --userns=host. The UBI default uid 1001 is not that user.
+USER 0
+
+CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

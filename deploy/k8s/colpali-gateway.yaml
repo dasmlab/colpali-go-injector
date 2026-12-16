@@ -1,0 +1,51 @@
+# Gin gateway. No GPU. Do not apply this file from the task that wrote it.
+# Podman publishes 127.0.0.1:8000. This Service is ClusterIP on port 8000.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: colpali-gateway
+  namespace: colpali
+  labels:
+    app: colpali-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: colpali-gateway
+  template:
+    metadata:
+      labels:
+        app: colpali-gateway
+    spec:
+      containers:
+        - name: colpali-gateway
+          image: localhost/colpali-gateway:0.1
+          imagePullPolicy: Never
+          env:
+            - name: COLPALI_UPSTREAM
+              value: http://colpali-api:8000
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: colpali-gateway
+  namespace: colpali
+  labels:
+    app: colpali-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: colpali-gateway
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

@@ -1,0 +1,15 @@
+FROM localhost/colpali:0.1
+
+USER 0
+
+RUN pip install --no-cache-dir fastapi==0.168.1 uvicorn==0.58.0
+
+WORKDIR /opt/app-root/src
+
+COPY api.py .
+
+EXPOSE 8000
+
+USER 1001
+
+CMD ["python", "-m", "uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

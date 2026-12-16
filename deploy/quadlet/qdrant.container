@@ -1,0 +1,31 @@
+# Template for ~/.config/containers/systemd/qdrant.container.
+# Do not install this file from the task that wrote it. See README.md.
+#
+# Matches deploy/qdrant/up.sh:
+#   --userns=keep-id --security-opt label=disable
+#   -p 127.0.0.1:6333:6333 -p 127.0.0.1:6334:6334
+#   -v $HOME/.local/share/colpali-injector/qdrant:/qdrant/storage
+#
+# The unit does not create collection pages. deploy/qdrant/up.sh does that
+# after start (size 128, cosine, multivector comparator max_sim) and then
+# adds payload indexes on document_id, page, sha256, and model.
+# up.sh falls back to docker.io/qdrant/qdrant:v1.20.4 if this pull fails.
+# This unit pins the unprivileged image only.
+
+[Unit]
+Description=Qdrant vector store
+After=colpali-network.service
+
+[Container]
+Image=docker.io/qdrant/qdrant:v1.20.4-unprivileged
+ContainerName=qdrant
+Network=colpali.network
+CgroupsMode=enabled
+UserNS=keep-id
+SecurityLabelDisable=true
+PublishPort=127.0.0.1:6333:6333
+PublishPort=127.0.0.1:6334:6334
+Volume=%h/.local/share/colpali-injector/qdrant:/qdrant/storage
+
+[Install]
+WantedBy=default.target

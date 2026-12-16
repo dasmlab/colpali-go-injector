@@ -1,0 +1,3 @@
+{"id":"q1","text":"How does Red Hat OpenShift provide GPU infrastructure?","relevant_pages":[{"document":"lab-notes.pdf","page":1}]}
+{"id":"q2","text":"How does Qdrant MaxSim visual retrieval rank pages?","relevant_pages":[{"document":"lab-notes.pdf","page":2}]}
+{"id":"q3","text":"How does PostgreSQL pgvector store text chunks?","relevant_pages":[{"document":"lab-notes.pdf","page":3}]}

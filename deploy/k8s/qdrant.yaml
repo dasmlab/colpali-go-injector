@@ -1,0 +1,72 @@
+# Qdrant. No GPU. Do not apply this file from the task that wrote it.
+# This manifest does not create collection pages. deploy/qdrant/up.sh does
+# that after the process is ready.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qdrant
+  namespace: colpali
+  labels:
+    app: qdrant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      securityContext:
+        # Image user is 1000:1000. fsGroup is the cluster stand-in for
+        # podman --userns=keep-id on the storage directory.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: qdrant
+          image: docker.io/qdrant/qdrant:v1.20.4-unprivileged
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 6333
+            - name: grpc
+              containerPort: 6334
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          volumeMounts:
+            - name: storage
+              mountPath: /qdrant/storage
+      volumes:
+        - name: storage
+          emptyDir: {}
+          # Podman bind-mounts $HOME/.local/share/colpali-injector/qdrant.
+          # Replace emptyDir with:
+          # persistentVolumeClaim:
+          #   claimName: colpali-qdrant
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  namespace: colpali
+  labels:
+    app: qdrant
+spec:
+  type: ClusterIP
+  selector:
+    app: qdrant
+  ports:
+    - name: http
+      port: 6333
+      targetPort: http
+    - name: grpc
+      port: 6334
+      targetPort: grpc

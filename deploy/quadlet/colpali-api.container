@@ -1,0 +1,31 @@
+# Template for ~/.config/containers/systemd/colpali-api.container.
+# Do not install this file from the task that wrote it. See README.md.
+#
+# Matches the colpali-api podman run in build-colpali-service.sh:
+#   --network colpali --pull=never --userns=host --user 0:0
+#   --device nvidia.com/gpu=all --security-opt=label=disable
+#   -v $HOME/.cache/colpali:/models
+# No host port. Do not set HF_HUB_OFFLINE. Do not use UserNS=keep-id.
+
+[Unit]
+Description=ColPali GPU worker
+After=colpali-network.service
+
+[Container]
+Image=localhost/colpali-api:0.1
+ContainerName=colpali-api
+Network=colpali.network
+Pull=never
+# Quadlet defaults to --cgroups=split. podman run with no --cgroups flag uses enabled.
+CgroupsMode=enabled
+User=0:0
+UserNS=host
+AddDevice=nvidia.com/gpu=all
+SecurityLabelDisable=true
+Volume=%h/.cache/colpali:/models
+
+[Service]
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

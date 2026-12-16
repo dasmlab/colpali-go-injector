@@ -1,0 +1,41 @@
+# Manual one-shot. This file has no [Install] section.
+# Do not enable it, and do not install it from the task that wrote it.
+#
+# Matches build-injector.sh. The image is a job, not a service that stays up.
+# Commands are connect, ingest, or bench. The default here is connect, which
+# is what build-injector.sh runs when it is given no arguments.
+#
+# Before ingest or bench, replace Exec. Examples:
+#   Exec=connect
+#   Exec=ingest %h/colpali-injector/benchmarks/fixtures/lab-notes.pdf
+#   Exec=bench
+#
+# Start it by hand after the other units are up:
+#   systemctl --user start injector.service
+# RemainAfterExit=no leaves the service inactive when the container exits,
+# so a later start runs it again. --user 0:0 is User=0:0 so the job can write
+# /data. This unit does not take the GPU and does not use UserNS=host.
+
+[Unit]
+Description=ColPali injector job (manual)
+After=colpali-network.service colpali-gateway.service qdrant.service colpali-pg.service
+
+[Container]
+Image=localhost/colpali-injector:0.1
+ContainerName=colpali-injector
+Network=colpali.network
+CgroupsMode=enabled
+User=0:0
+Environment=COLPALI_URL=http://colpali-gateway:8000
+Environment=QDRANT_URL=http://qdrant:6333
+Environment=DATABASE_URL=postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable
+Environment=DATA_DIR=/data
+Environment=QUESTIONS=/fixtures/questions.jsonl
+Volume=%h/colpali-injector/benchmarks/fixtures:/fixtures:ro,Z
+Volume=%h/.local/share/colpali-injector/work:/data:Z
+Exec=connect
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+Restart=no

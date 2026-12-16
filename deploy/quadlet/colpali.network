@@ -1,0 +1,16 @@
+# Template for ~/.config/containers/systemd/colpali.network.
+# Do not install this file from the task that wrote it. See README.md.
+#
+# Matches `podman network create colpali` in the up scripts.
+# NetworkName keeps the bridge name colpali. Without it, Quadlet would
+# create systemd-colpali.
+
+[Unit]
+Description=ColPali bridge network
+
+[Network]
+NetworkName=colpali
+Driver=bridge
+
+[Install]
+WantedBy=default.target

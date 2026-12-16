@@ -1,0 +1,34 @@
+# Template for ~/.config/containers/systemd/colpali-pg.container.
+# Do not install this file from the task that wrote it. See README.md.
+#
+# Matches the first podman run in deploy/postgres/up.sh. Lab only:
+# user, database, and password are colpali.
+#
+# up.sh copies deploy/postgres/init.sql to
+# $HOME/.local/share/colpali-injector/postgres-init/init.sql and mounts that
+# file. docker-entrypoint-initdb.d runs only on an empty data directory.
+# When the data directory already exists, up.sh applies init.sql with psql.
+# This unit does not re-apply the SQL.
+#
+# On an enforcing host, up.sh retries the two volumes with :Z after SELinux
+# denies the unlabeled mount. This unit matches the first run and has no :Z.
+# Add :Z to both Volume lines if that retry is required.
+
+[Unit]
+Description=pgvector lab database
+After=colpali-network.service
+
+[Container]
+Image=docker.io/pgvector/pgvector:pg16
+ContainerName=colpali-pg
+Network=colpali.network
+CgroupsMode=enabled
+PublishPort=127.0.0.1:5432:5432
+Environment=POSTGRES_USER=colpali
+Environment=POSTGRES_PASSWORD=colpali
+Environment=POSTGRES_DB=colpali
+Volume=%h/.local/share/colpali-injector/postgres:/var/lib/postgresql/data
+Volume=%h/.local/share/colpali-injector/postgres-init/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+[Install]
+WantedBy=default.target

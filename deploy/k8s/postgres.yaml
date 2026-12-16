@@ -1,0 +1,134 @@
+# LAB ONLY. User, database, and password are colpali, the same values as
+# deploy/postgres/up.sh. Do not reuse this Secret outside this lab.
+# Do not apply this file from the task that wrote it.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: colpali-pg
+  namespace: colpali
+  labels:
+    app: colpali-pg
+    colpali.lab/credential: lab-only
+type: Opaque
+stringData:
+  POSTGRES_USER: colpali
+  POSTGRES_PASSWORD: colpali
+  POSTGRES_DB: colpali
+  DATABASE_URL: postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable
+---
+# Same SQL as deploy/postgres/init.sql. The entrypoint runs it only when the
+# data directory is empty. up.sh re-applies it with psql when the volume
+# already has data. This manifest does not re-apply it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: colpali-pg-init
+  namespace: colpali
+  labels:
+    app: colpali-pg
+data:
+  init.sql: |
+    CREATE EXTENSION IF NOT EXISTS vector;
+
+    CREATE TABLE IF NOT EXISTS documents (
+        id text PRIMARY KEY,
+        sha256 text NOT NULL,
+        source_path text NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS chunks (
+        id text PRIMARY KEY,
+        document_id text NOT NULL REFERENCES documents (id),
+        page integer NOT NULL,
+        text_content text NOT NULL,
+        embedding vector(384)
+    );
+
+    CREATE INDEX IF NOT EXISTS chunks_embedding_idx
+        ON chunks USING hnsw (embedding vector_cosine_ops);
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: colpali-pg
+  namespace: colpali
+  labels:
+    app: colpali-pg
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: colpali-pg
+  template:
+    metadata:
+      labels:
+        app: colpali-pg
+    spec:
+      containers:
+        - name: postgres
+          image: docker.io/pgvector/pgvector:pg16
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: colpali-pg
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: colpali-pg
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: colpali-pg
+                  key: POSTGRES_DB
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -U
+                - colpali
+            periodSeconds: 2
+            failureThreshold: 45
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d/init.sql
+              subPath: init.sql
+              readOnly: true
+      volumes:
+        - name: data
+          emptyDir: {}
+          # Podman bind-mounts $HOME/.local/share/colpali-injector/postgres
+          # at /var/lib/postgresql/data. Replace emptyDir with:
+          # persistentVolumeClaim:
+          #   claimName: colpali-pg
+        - name: init
+          configMap:
+            name: colpali-pg-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: colpali-pg
+  namespace: colpali
+  labels:
+    app: colpali-pg
+spec:
+  type: ClusterIP
+  selector:
+    app: colpali-pg
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

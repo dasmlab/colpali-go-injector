@@ -1,0 +1,29 @@
+FROM docker.io/library/golang:1.27.5 AS build
+
+ENV GOTOOLCHAIN=local
+WORKDIR /src
+
+COPY go.mod ./
+COPY cmd ./cmd
+COPY internal ./internal
+COPY benchmarks ./benchmarks
+
+RUN go mod tidy \
+    && CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags='-s -w' -o /out/injector ./cmd/injector \
+    && CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags='-s -w' -o /out/gateway ./cmd/gateway
+
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest AS injector
+
+USER 0
+RUN microdnf install -y poppler-utils && microdnf clean all \
+    && mkdir -p /data && chgrp -R 0 /data && chmod -R g=u /data
+COPY --from=build /out/injector /injector
+USER 1001:0
+ENTRYPOINT ["/injector"]
+
+FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS gateway
+
+COPY --from=build /out/gateway /gateway
+USER 1001:0
+EXPOSE 8000
+ENTRYPOINT ["/gateway"]

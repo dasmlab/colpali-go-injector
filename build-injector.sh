@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$HOME/colpali-injector"
+
+IMAGE=localhost/colpali-injector:0.1
+NETWORK=colpali
+COLPALI_URL="${COLPALI_URL:-http://colpali-gateway:8000}"
+WORK_DIR="${HOME}/.local/share/colpali-injector/work"
+
+podman network exists "$NETWORK" || podman network create "$NETWORK"
+mkdir -p "$WORK_DIR"
+
+if [ "$(podman inspect --format '{{.State.Status}}' colpali-api 2>/dev/null || true)" != "running" ]; then
+    echo "ERROR: colpali-api is not running"
+    exit 1
+fi
+
+echo "=== Building injector image ==="
+
+podman build -f deploy/Containerfile --target injector -t "$IMAGE" .
+
+echo "=== Running injector ${*:-connect} ==="
+
+podman run --rm --network "$NETWORK" --user 0:0 \
+    -e COLPALI_URL="$COLPALI_URL" \
+    -e QDRANT_URL="${QDRANT_URL:-http://qdrant:6333}" \
+    -e DATABASE_URL="${DATABASE_URL:-postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable}" \
+    -e GRANITE_URL="${GRANITE_URL:-http://granite:8080}" \
+    -e DATA_DIR=/data \
+    -e QUESTIONS=/fixtures/questions.jsonl \
+    -v "$PWD/benchmarks/fixtures:/fixtures:ro,Z" \
+    -v "$WORK_DIR:/data:Z" \
+    "$IMAGE" "$@"

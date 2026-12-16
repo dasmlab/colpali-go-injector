@@ -1,0 +1,13 @@
+# Lab namespace for the ColPali manifests. Do not apply this file from the
+# task that wrote it.
+#
+# baseline allows the GPU worker and the injector to run as uid 0, matching
+# podman --user 0:0, without marking the pods privileged.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: colpali
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/audit: baseline

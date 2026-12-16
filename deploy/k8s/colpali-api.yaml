@@ -1,0 +1,69 @@
+# ColPali GPU worker. One replica. No host port.
+# Do not set HF_HUB_OFFLINE. Do not apply this file from the task that wrote it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: colpali-api
+  namespace: colpali
+  labels:
+    app: colpali-api
+spec:
+  replicas: 1
+  # One GPU process. Recreate avoids a second pod during a rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: colpali-api
+  template:
+    metadata:
+      labels:
+        app: colpali-api
+    spec:
+      containers:
+        - name: colpali-api
+          image: localhost/colpali-api:0.1
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          securityContext:
+            # podman --user 0:0. The image USER is 1001.
+            runAsUser: 0
+            runAsGroup: 0
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          emptyDir: {}
+          # Podman bind-mounts $HOME/.cache/colpali at /models. emptyDir does
+          # not keep that cache. To persist it, replace emptyDir with:
+          # persistentVolumeClaim:
+          #   claimName: colpali-models
+          # and uncomment the example in pvc.example.yaml.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: colpali-api
+  namespace: colpali
+  labels:
+    app: colpali-api
+spec:
+  type: ClusterIP
+  selector:
+    app: colpali-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
