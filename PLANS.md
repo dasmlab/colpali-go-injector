@@ -498,7 +498,48 @@ Changing Granite's weights, a training loop, and any description of this as self
 | 4 | Both hit files | Injector and Docs2DB are scored with the same adapter |
 | 5 | README | The table names the stage, the four sources, and both Granite devices |
 
-Stage B is the same table on the full 1,000 papers when that ingest finishes. It is not required to cut the tag.
+0.0.3 is tagged on Stage A. The rest of the set is [0.0.3-B](#003-b-the-rest-of-open-rag-bench). It was not required to cut this tag.
+
+## 0.0.3-B. The rest of Open RAG Bench
+
+0.0.3-B is the same measurement on all 1,000 papers. It is a follow-up to the 0.0.3 tag, not a rename of 0.0.4. The drop folder, the live index, and the search tool stay on 0.0.4, and they wait until this ingest is finished. One ColPali process still cannot ingest a benchmark and watch a folder at the same time.
+
+### Outcome
+
+A full-set table replaces the Stage A table in the README once both new hit files exist. The Stage A files stay where they are, and the 0.0.3 tag stays on the Stage A commit. Until both full hit files exist, the published table remains Stage A.
+
+### Why the Stage A numbers are not reused
+
+The Stage A index holds 80 papers. The full index holds 400 golden papers and 600 hard negatives. Every new paper can change a rank, so the full score is a new bench of all 3,045 questions. It is not the Stage A rows plus a second slice. Document score still collapses pages of one paper to the highest score. Page score still uses the frozen crosswalk threshold. A question with no page stays in the document score, and the page table prints the new drop count.
+
+### Scale on this machine
+
+Stage A was 80 papers and 2,235 pages, at about 0.1 to 0.3 embedded pages per second. The remaining 920 papers are on the order of 25,000 more pages, so the injector pass is on the order of a day and a half. Docs2DB embedded the 80 papers on CPU in 4,086 seconds, so the remaining embed is on the order of half a day after those PDFs are converted. About 53 GB was free when 0.0.3 was tagged, and the extra multivectors are on the order of 13 GB. Check the disk again before the download.
+
+Docs2DB stays on the CPU wheel, in its private database, off ports 5432, 6333, and 8000. The run is a user service, so a dropped local connection does not stop it. A resumed run keeps `source.json` files that already exist and deletes only an empty paper directory that has none.
+
+### Steps
+
+1. Download the remaining PDFs from the pinned `pdf_urls.json`. They stay gitignored. The 80 Stage A PDFs are already on disk.
+2. Ingest those 920 with the injector into the existing Qdrant and Postgres. Leave the 80 in place. Leave lab-notes and corpus-v1 out of this index.
+3. Extend `crosswalk.jsonl` with the same threshold. Do not refit it. Print how many of the 3,045 questions have no page.
+4. Bench all 3,045 questions to `benchmarks/results/open-rag-full-injector.jsonl`. Leave `open-rag-injector.jsonl` as the Stage A record.
+5. Run Docs2DB on the new PDFs with the Stage A conversions kept. Write `benchmarks/results/open-rag-full-docs2db.jsonl`. Leave `open-rag-docs2db.jsonl` as the Stage A record.
+6. Score both full hit files with the same adapter, document and page, split by the four sources. Put that table in the README only after both files exist, and label it as the full set. Tag `0.0.3-b` on that commit. Do not move the `0.0.3` tag.
+
+### Gates
+
+- The Stage A hit files and the `0.0.3` tag are unchanged.
+- The full index is the 1,000 papers.
+- corpus-v1 hit files are unchanged.
+- The page table states how many questions the crosswalk dropped.
+- The README names the full set, the four sources, and both Granite devices.
+- Docs2DB's virtualenv is still the CPU wheel.
+- The notes do not say one system retrieves better.
+
+### Out of scope
+
+0.0.4. A second ColPali process. Moving the Docs2DB embed onto the GPU. Query rewriting, a learned fusion weight, and submitting to Open RAG Eval.
 
 ## 0.0.4 cut
 
