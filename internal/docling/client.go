@@ -43,7 +43,7 @@ func contentType(name string) string {
 func New(base string) *Client {
 	return &Client{
 		base: strings.TrimRight(base, "/"),
-		http: &http.Client{Timeout: 180 * time.Second},
+		http: &http.Client{Timeout: 15 * time.Minute},
 	}
 }
 

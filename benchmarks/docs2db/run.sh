@@ -24,6 +24,11 @@ if [ -n "${1:-}" ]; then
         RESULTS="${3:-$RESULTS}"
     fi
 fi
+# Directory mode writes the corpus-v1 file unless this is set. Stage A uses it
+# so that run does not replace benchmarks/results/docs2db-corpus.jsonl.
+if [ -n "${DOCS2DB_RESULTS:-}" ]; then
+    RESULTS="$DOCS2DB_RESULTS"
+fi
 CACHE="${DOCS2DB_CACHE:-$HOME/.cache}"
 SRC="${DOCS2DB_SRC:-$CACHE/docs2db}"
 API="${DOCS2DB_API_SRC:-$CACHE/docs2db-api}"
@@ -138,11 +143,15 @@ case "$PORT" in
 esac
 
 mkdir -p "$WORK/sources" "$ROOT/benchmarks/results"
-rm -rf "$WORK/sources/"* "$WORK/docs2db_content"
-if [ -n "$CORPUS" ]; then
-    cp "$CORPUS"/*.pdf "$WORK/sources/"
-else
-    cp "$PDF" "$WORK/sources/$DOCUMENT"
+# A resumed run keeps source.json files already written. docs2db ingest skips
+# those papers. A fresh run clears the work directory first.
+if [ -z "${DOCS2DB_RESUME:-}" ]; then
+    rm -rf "$WORK/sources/"* "$WORK/docs2db_content"
+    if [ -n "$CORPUS" ]; then
+        cp "$CORPUS"/*.pdf "$WORK/sources/"
+    else
+        cp "$PDF" "$WORK/sources/$DOCUMENT"
+    fi
 fi
 COMPOSE_FILE="$WORK/postgres-compose.yml"
 cat >"$COMPOSE_FILE" <<EOF

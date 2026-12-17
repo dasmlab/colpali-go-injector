@@ -476,9 +476,17 @@ The lab-notes bench is replayed after the watcher has run, and it is still 1.000
 
 A watcher and a bench that both embed will serialize on the one ColPali process. The watcher waits its turn. It does not start a second worker. A video with no speech and no writing still has frames in Qdrant and an empty Granite chunk. The during row will show a visual hit and an empty text arm, and the writeup says that. Whisper on a long file is a CPU cost after the frames are chosen. The transcript can arrive later than the frames. The during row is allowed to be visual-only if the transcript has not returned yet, and the after row is where the Granite column must move.
 
+### Faster ingest
+
+[docs/SPEED.md](docs/SPEED.md) is the writeup. Ingest on the Open RAG papers runs at about 0.1 to 0.3 pages per second because ColPali, Docling, and Granite run one call at a time, and Docling holds the CPU while the GPU sits idle. The free half of the 6 GiB card does not make a single call faster.
+
+The later work, in the order it pays off: overlap Docling on one paper with ColPali on the next, batch ColPali and then Granite, skip OCR when the PDF already has a text layer, and retry chunks without dropping pages that are already in Qdrant. A second ColPali process stays off this card. A second GPU is the point where Docling-on-GPU and a second worker both fit.
+
+That work can start in 0.0.4 or in a release after it. It is not one of the five gates below.
+
 ### Out of scope
 
-Changing Granite's weights, a training loop, and any description of this as self-training. A caption model for frames with no writing. An audio-vector collection. A multi-user service, a dnf install, and applying the Kubernetes manifests. Docs2DB on the video. Raising the frame budget past 32 on this card.
+Changing Granite's weights, a training loop, and any description of this as self-training. A caption model for frames with no writing. An audio-vector collection. A multi-user service, a dnf install, and applying the Kubernetes manifests. Docs2DB on the video. Raising the frame budget past 32 on this card. A second ColPali process on this 6 GiB card.
 
 ## 0.0.3 cut
 

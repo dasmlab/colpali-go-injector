@@ -30,7 +30,7 @@ When those images exist, `bash deploy/quadlet/install.sh` starts them under the 
 
 ## What the numbers are
 
-Three checks, kept apart. None of them says one system retrieves better in general.
+Four checks, kept apart. None of them says one system retrieves better in general.
 
 **Wiring check.** `lab-notes.pdf`, three pages, three questions, 2026-12-16. Each question uses words from one page. A hit counts when the document and the page match.
 
@@ -60,6 +60,32 @@ Docs2DB is the same six PDFs through the CPU text pipeline. Recall is 0.950. The
 
 Granite in the injector is on the GPU. Docs2DB embeds with the CPU torch wheel in its own virtualenv, skips contextual chunks, and relabels body lines Docling marked as headings. The three-page wiring file is still `benchmarks/results/docs2db.jsonl`.
 
+**Open RAG Bench, Stage A.** 2026-12-17. Forty golden arXiv papers and forty hard-negative papers, 80 PDFs in the index. Three hundred two questions cite the golden papers. A label is a paper and a section. `text-image` asks about a figure, `text-table` about a table, and `text-table-image` about both. Injector dense is Granite 30M on the GPU. Docs2DB is Granite 30M on CPU. Each stored list is the first 10 hits. Each cell is Recall@5 / MRR / nDCG@5.
+
+Document score. A hit counts when the paper matches. Pages of one paper collapse to one hit at the highest score. All 302 questions are in this table. The 40 hard negatives are in the index.
+
+| Source | Questions | Visual | Text | Dense | Fused | Docs2DB |
+| --- | --- | --- | --- | --- | --- | --- |
+| all | 302 | 0.990 / 0.985 / 0.986 | 0.255 / 0.255 / 0.255 | 0.967 / 0.929 / 0.937 | 1.000 / 0.990 / 0.993 | 0.997 / 0.997 / 0.997 |
+| text | 186 | 0.984 / 0.978 / 0.980 | 0.355 / 0.355 / 0.355 | 0.968 / 0.924 / 0.934 | 1.000 / 0.987 / 0.990 | 0.995 / 0.995 / 0.995 |
+| text-image | 75 | 1.000 / 0.991 / 0.993 | 0.067 / 0.067 / 0.067 | 0.947 / 0.903 / 0.911 | 1.000 / 0.993 / 0.995 | 1.000 / 1.000 / 1.000 |
+| text-table | 15 | 1.000 / 1.000 / 1.000 | 0.067 / 0.067 / 0.067 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 |
+| text-table-image | 26 | 1.000 / 1.000 / 1.000 | 0.192 / 0.192 / 0.192 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 |
+
+Page score. A hit counts when the paper and the crosswalk page both match. The crosswalk is `benchmarks/fixtures/open-rag/crosswalk.jsonl`. Nine questions have no page. All nine are `text`. They remain in the document table. This table has 293 questions.
+
+| Source | Questions | Visual | Text | Dense | Fused | Docs2DB |
+| --- | --- | --- | --- | --- | --- | --- |
+| all | 293 | 0.772 / 0.676 / 0.668 | 0.176 / 0.181 / 0.169 | 0.725 / 0.622 / 0.614 | 0.821 / 0.734 / 0.723 | 0.830 / 0.703 / 0.716 |
+| text | 177 | 0.840 / 0.718 / 0.730 | 0.262 / 0.266 / 0.251 | 0.822 / 0.670 / 0.689 | 0.906 / 0.795 / 0.806 | 0.908 / 0.768 / 0.794 |
+| text-image | 75 | 0.663 / 0.579 / 0.554 | 0.036 / 0.033 / 0.032 | 0.584 / 0.545 / 0.502 | 0.694 / 0.615 / 0.589 | 0.716 / 0.610 / 0.606 |
+| text-table | 15 | 0.833 / 0.742 / 0.747 | 0.067 / 0.067 / 0.067 | 0.600 / 0.526 / 0.526 | 0.900 / 0.712 / 0.746 | 0.867 / 0.583 / 0.647 |
+| text-table-image | 26 | 0.582 / 0.632 / 0.523 | 0.064 / 0.096 / 0.067 | 0.544 / 0.576 / 0.476 | 0.566 / 0.678 / 0.528 | 0.603 / 0.601 / 0.539 |
+
+Injector query latency on this index, p50 / p95: visual 926 ms / 1157 ms, text 1107 ms / 1212 ms, dense 52 ms / 62 ms, fused 2092 ms / 2366 ms.
+
+The Docs2DB run that wrote the hit file took 6238 seconds from the resumed conversion through load. Embedding the 80 papers on CPU took 4086 seconds. Loading them took 26 seconds. Hit files: `benchmarks/results/open-rag-injector.jsonl` and `benchmarks/results/open-rag-docs2db.jsonl`. The other 920 papers in the full set are not in this index.
+
 **Media.** `lab-clip.mp4` is three H.264 frames. The injector samples one frame a second, at most eight, and embeds each frame. Docling reads the words on the frame. Whisper `base.en` on CPU attaches each phrase to the frame it was spoken over. There is no separate audio embedding and no caption model. Docs2DB is not run on the clip.
 
 | Question | First hit |
@@ -76,6 +102,7 @@ The spoken question is not a visual question. The visual list did not put sample
 | [INJECTOR-PLAN.md](INJECTOR-PLAN.md) | Design, diagrams, and the choices that are locked |
 | [PLANS.md](PLANS.md) | 0.0.2 as shipped, then the 0.0.3 corpus comparison and the 0.0.4 live folder |
 | [docs/RESULTS.md](docs/RESULTS.md) | What the results page may publish, and what is still unfinished |
+| [docs/SPEED.md](docs/SPEED.md) | Why ingest is slow, and the later changes that would speed it up |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Host packages, GPU flags, image versions |
 | [docs/LAB.md](docs/LAB.md) | What this VM measured, and what is still open |
 | [benchmarks/README.md](benchmarks/README.md) | Fixtures, the scorer, and how to repeat a run |

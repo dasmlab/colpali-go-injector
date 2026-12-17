@@ -15,3 +15,5 @@ Docs2DB writes `benchmarks/results/docs2db.jsonl` through [docs2db/README.md](do
 `corpus-v1/` is a separate 30-page set. It is not mixed into the three-question average. `bash build-injector.sh bench` with `QUESTIONS=/fixtures/corpus-v1/questions.jsonl` and `RESULTS=/results/injector.jsonl` writes one JSON line per mode. `bash benchmarks/docs2db/run.sh benchmarks/fixtures/corpus-v1` writes `results/docs2db-corpus.jsonl`. Score that file with `HITS=/results/docs2db-corpus.jsonl QUESTIONS=/fixtures/corpus-v1/questions.jsonl bash build-injector.sh score`.
 
 `bash benchmarks/docs2db/run.sh` runs Docs2DB on the three-page fixture. The Granite step in that run is CPU. The bench prints query latency as p50 and p95 milliseconds. `pages_per_second` on an ingest line is embedded pages divided by wall time. Skipped pages are not in that rate.
+
+Open RAG Stage A is a third set. `python3 benchmarks/fixtures/open-rag/score.py` scores `results/open-rag-injector.jsonl` and `results/open-rag-docs2db.jsonl`. The document score collapses pages of one paper. The page score uses `fixtures/open-rag/crosswalk.jsonl` and drops questions that have no page.
