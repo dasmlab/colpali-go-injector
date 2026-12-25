@@ -1,6 +1,6 @@
 # Next plans
 
-0.0.2 is tagged. The five plans below, through the 0.0.2 cut, are the record of that release. 0.0.3 and 0.0.4 follow that cut.
+0.0.2 is tagged. The five plans below, through the 0.0.2 cut, are the record of that release. 0.0.3 is tagged on Stage A. 0.0.3-B is the full Open RAG set. 0.0.4 follows that cut.
 
 These five plans are the scope of the 0.0.2 release. 0.0.1 already renders a PDF, embeds pages with ColPali on the GPU, stores multivectors in Qdrant, stores page text and a CPU Granite vector in Postgres, and has a Docs2DB hit file for the same three questions. Every mode scored 1.000 on that fixture. That number stays in the README as the wiring check. 0.0.2 does not replace it.
 
@@ -350,7 +350,7 @@ The release notes list those five gates, the Granite device, and the media path 
 
 ## 0.0.3 and 0.0.4
 
-0.0.3 is a measurement release. It runs this injector beside Granite-on-GPU and beside Docs2DB on the public Open RAG Bench set and publishes the table. 0.0.4 is the larger release: a folder you drop rich media into, searchable while the ingest is still going, with Granite embedding the new words and ColPali embedding the new frames. 0.0.4 waits until the 0.0.3 slice has been scored. One ColPali process cannot ingest a benchmark and watch a folder at the same time.
+0.0.3 is a measurement release. It runs this injector beside Granite-on-GPU and beside Docs2DB on the public Open RAG Bench set and publishes the table. 0.0.4 is the larger release: a folder you drop rich media into, searchable while the ingest is still going, with Granite embedding the new words and ColPali embedding the new frames. 0.0.4 waits until the 0.0.3-B full set has been scored. One ColPali process cannot ingest a benchmark and watch a folder at the same time.
 
 ```mermaid
 flowchart LR
@@ -482,7 +482,7 @@ A watcher and a bench that both embed will serialize on the one ColPali process.
 
 The later work, in the order it pays off: overlap Docling on one paper with ColPali on the next, batch ColPali and then Granite, skip OCR when the PDF already has a text layer, and retry chunks without dropping pages that are already in Qdrant. A second ColPali process stays off this card. A second GPU is the point where Docling-on-GPU and a second worker both fit.
 
-That work can start in 0.0.4 or in a release after it. It is not one of the five gates below.
+The overlap, and a manifest that remembers pages before the text pass finishes, are the ingest for [0.0.3-B](#003-b-the-rest-of-open-rag-bench). Batching and the text-layer path stay later. A second ColPali process stays off this card.
 
 ### Out of scope
 
@@ -502,44 +502,81 @@ Changing Granite's weights, a training loop, and any description of this as self
 
 ## 0.0.3-B. The rest of Open RAG Bench
 
-0.0.3-B is the same measurement on all 1,000 papers. It is a follow-up to the 0.0.3 tag, not a rename of 0.0.4. The drop folder, the live index, and the search tool stay on 0.0.4, and they wait until this ingest is finished. One ColPali process still cannot ingest a benchmark and watch a folder at the same time.
+0.0.3-B is the same measurement on all 1,000 papers, ingested with the N and N+1 cadence below. It is a follow-up to the 0.0.3 tag, not a rename of 0.0.4. The drop folder, the live index, and the search tool stay on 0.0.4. One ColPali process still cannot ingest a benchmark and watch a folder at the same time.
 
 ### Outcome
 
-A full-set table replaces the Stage A table in the README once both new hit files exist. The Stage A files stay where they are, and the 0.0.3 tag stays on the Stage A commit. Until both full hit files exist, the published table remains Stage A.
+A full-set table replaces the Stage A table in the README once both new hit files exist. The Stage A files stay where they are, and the 0.0.3 tag stays on the Stage A commit. Until both full hit files exist, the published table remains Stage A. The README also prints the overlapped ingest rate beside the Stage A serial rate.
 
 ### Why the Stage A numbers are not reused
 
 The Stage A index holds 80 papers. The full index holds 400 golden papers and 600 hard negatives. Every new paper can change a rank, so the full score is a new bench of all 3,045 questions. It is not the Stage A rows plus a second slice. Document score still collapses pages of one paper to the highest score. Page score still uses the frozen crosswalk threshold. A question with no page stays in the document score, and the page table prints the new drop count.
 
+### The N and N+1 cadence
+
+Today `ingest` takes one PDF. Poppler renders it, ColPali embeds each page and Qdrant stores it, Docling chunks the whole PDF on CPU, then Granite embeds those chunks on the GPU, then the manifest is written. The shell starts the next PDF only after that process exits. During Docling the GPU sits idle. During ColPali and Granite the CPU Docling service sits idle.
+
+The cadence keeps two papers open, and one caller on the GPU.
+
+1. Paper N finishes its page embeds. The page hashes are flushed to the manifest. Docling starts on N. That call does not take the GPU.
+2. The GPU embeds the pages of paper N+1 while that Docling call is in flight. The log line is `overlap colpali=<N+1> docling=<N>`.
+3. When the pages of N+1 are stored, Docling starts on N+1. The GPU is then free for Granite on N, once Docling of N has returned. If Docling of N is still running, the GPU waits for it and then embeds those chunks. Granite and ColPali do not run in the same moment.
+4. Paper N+2 does not start until paper N's chunks are stored and its text mark is in the manifest. Two papers are in flight. A third is not.
+
+The first paper pays its ColPali time before any overlap. The last paper has no partner, so its Docling runs with the GPU idle, the same as today. Across the middle of the queue, the GPU work of a paper (ColPali pages, then later its Granite chunks) and the Docling work of its neighbor run in the same stretch. The shorter of those two is covered by the longer one. This plan does not name a speedup factor. Stage A landed at 0.1 to 0.3 pages per second because the three steps were added end to end. The sweep prints the overlapped pages per second next to that.
+
+`ingest` stays the one-file command, for lab-notes and for a single path. The queue is a new `ingest-dir` command in the same process. A shell that runs one container per PDF cannot overlap, because the container exits before the next PDF starts. The injector image is built from `deploy/Containerfile`. It is not rebuilt while a sweep is running.
+
+The manifest gains a text mark. Page hashes flush when the Qdrant upsert succeeds, so a crash keeps those pages. The paper is complete when Granite finishes. A retry of a paper that has page hashes and no text mark skips ColPali and reruns Docling and Granite. Chunks for that document are still replaced. A Docling failure leaves the pages in Qdrant, records the paper on the retry list, and lets N+1 keep the pages it has already stored.
+
+### A chunk longer than Granite accepts
+
+Granite's `/v1/embed` field takes at most 8192 characters (`services/granite/app.py`). The model then keeps the first 512 tokens of that string. On 2026-12-18 the sweep stopped on `2410.01999v4.pdf` chunk `27:14`: Granite returned 422 `string_too_long`, the text mark was never written, and the pages for that paper and the next one were already in Qdrant. 455 papers already had a text mark.
+
+`ingest` and `ingest-dir` now split a Docling chunk on whitespace into pieces of at most 8192 characters before those rows are stored. A chunk with no space inside that window is cut on the character limit. Each piece keeps the page, gets its own chunk id, and is embedded on its own. The log line is `chunk split document=... page=... characters=... parts=...`. The words stay in Postgres. A Granite or Qdrant error that is not this length limit still stops the sweep.
+
+A resume skips a paper whose page hashes and text mark match. A paper with pages and no text mark skips ColPali and reruns Docling and Granite. The 455 finished papers stay. The image is rebuilt for this split only while the sweep is stopped, from `deploy/Containerfile`, and the same user unit continues.
+
 ### Scale on this machine
 
-Stage A was 80 papers and 2,235 pages, at about 0.1 to 0.3 embedded pages per second. The remaining 920 papers are on the order of 25,000 more pages, so the injector pass is on the order of a day and a half. Docs2DB embedded the 80 papers on CPU in 4,086 seconds, so the remaining embed is on the order of half a day after those PDFs are converted. About 53 GB was free when 0.0.3 was tagged, and the extra multivectors are on the order of 13 GB. Check the disk again before the download.
+Stage A was 80 papers and 2,235 pages. The remaining 920 papers are on the order of 25,000 more pages. At the serial rate that is on the order of a day and a half of injector time, and the cadence shortens it by covering the smaller of the GPU work and Docling. Docs2DB embedded the 80 papers on CPU in 4,086 seconds, so its remaining embed is on the order of half a day after those PDFs are converted. The cadence does not speed Docs2DB. The PDFs live on the 300 GB disk. The home volume still holds the index, with about 53 GB free when 0.0.3 was tagged, and the extra multivectors are on the order of 13 GB.
 
-Docs2DB stays on the CPU wheel, in its private database, off ports 5432, 6333, and 8000. The run is a user service, so a dropped local connection does not stop it. A resumed run keeps `source.json` files that already exist and deletes only an empty paper directory that has none.
+Docs2DB stays on the CPU wheel, in its private database, off ports 5432, 6333, and 8000. It starts after the injector sweep, so its conversion and the injector's Docling call do not share the CPU. The run is a user service, so a dropped local connection does not stop it. A resumed run keeps `source.json` files that already exist and deletes only an empty paper directory that has none. The injector sweep is a user service for the same reason.
+
+### Docs2DB ingest finished and then did not exit
+
+On 2026-12-22 at 22:34:59 the full Docs2DB run printed `1000 files ingested in 93247.38 seconds`. All 1,000 paper directories then held `source.json`. The ingest parent and one leftover worker stayed in `futex_do_wait` with no CPU after that line. `benchmarks/docs2db/run.sh` waits for ingest before it relabels, chunks, embeds, loads, and asks questions, so those steps never started. The 80 Stage A `chunks.json` files stayed in place. The full hit file is written only at the query step.
+
+Stopping that hung ingest makes `run.sh` exit, and the script's cleanup removes the private database. The conversions stay in `docs2db_content`. A resume sets `DOCS2DB_RESUME=1`, keeps those `source.json` files, and points `DOCS2DB_RESULTS` at `benchmarks/results/open-rag-full-docs2db.jsonl`. Ingest skips a paper whose stored source hash still matches. The Stage A hit file `open-rag-docs2db.jsonl` stays where it is. Scoring waits until the full Docs2DB hit file exists.
+
+The resume on 2026-12-24 skipped all 1,000 stored papers, relabeled 5,145 body lines, chunked 1,000 files, embedded them on CPU, and wrote `benchmarks/results/open-rag-full-docs2db.jsonl` with 3,045 questions. Both full hit files were then scored with the same adapter. The full-set table is in the README. The `0.0.3-b` tag is this full-set commit. The `0.0.3` tag stays on the Stage A commit.
 
 ### Steps
 
-1. Download the remaining PDFs from the pinned `pdf_urls.json`. They stay gitignored. The 80 Stage A PDFs are already on disk.
-2. Ingest those 920 with the injector into the existing Qdrant and Postgres. Leave the 80 in place. Leave lab-notes and corpus-v1 out of this index.
-3. Extend `crosswalk.jsonl` with the same threshold. Do not refit it. Print how many of the 3,045 questions have no page.
-4. Bench all 3,045 questions to `benchmarks/results/open-rag-full-injector.jsonl`. Leave `open-rag-injector.jsonl` as the Stage A record.
-5. Run Docs2DB on the new PDFs with the Stage A conversions kept. Write `benchmarks/results/open-rag-full-docs2db.jsonl`. Leave `open-rag-docs2db.jsonl` as the Stage A record.
-6. Score both full hit files with the same adapter, document and page, split by the four sources. Put that table in the README only after both files exist, and label it as the full set. Tag `0.0.3-b` on that commit. Do not move the `0.0.3` tag.
+1. Add `ingest-dir` with the cadence above. Replay lab-notes through the one-file command and require 1.000 on visual, text, dense, and fused. A second run skips 3.
+2. Download the remaining PDFs from the pinned `pdf_urls.json`. They stay gitignored. The download place is the 300 GB disk labeled `open-rag`, mounted at `/mnt/open-rag`. `benchmarks/fixtures/open-rag/pdfs` is a bind mount of `/mnt/open-rag/pdfs`, so the existing path is that disk. The 80 Stage A PDFs are already there, and about 294 GB is free.
+3. Prove the cadence on the first two new PDFs. The overlap line appears, both print `INGEST COMPLETE`, and Qdrant grows by those pages only. If the overlap line does not appear, stop.
+4. Ingest the rest of the 920 with that same process into the existing Qdrant and Postgres. Leave the 80 in place. Leave lab-notes and corpus-v1 out of this index.
+5. Extend `crosswalk.jsonl` with the same threshold. Do not refit it. Print how many of the 3,045 questions have no page.
+6. Bench all 3,045 questions to `benchmarks/results/open-rag-full-injector.jsonl`. Leave `open-rag-injector.jsonl` as the Stage A record.
+7. Run Docs2DB on the new PDFs with the Stage A conversions kept. Write `benchmarks/results/open-rag-full-docs2db.jsonl`. Leave `open-rag-docs2db.jsonl` as the Stage A record.
+8. Score both full hit files with the same adapter, document and page, split by the four sources. Put that table in the README only after both files exist, and label it as the full set. Print the overlapped pages per second beside the Stage A rate. Tag `0.0.3-b` on that commit. Do not move the `0.0.3` tag.
 
 ### Gates
 
+- Lab-notes replay is still 1.000, and the second run skips 3.
+- The first pair logs `overlap colpali=... docling=...` before the remaining papers start.
 - The Stage A hit files and the `0.0.3` tag are unchanged.
 - The full index is the 1,000 papers.
 - corpus-v1 hit files are unchanged.
 - The page table states how many questions the crosswalk dropped.
-- The README names the full set, the four sources, and both Granite devices.
+- The README names the full set, the four sources, both Granite devices, and the overlapped ingest rate.
 - Docs2DB's virtualenv is still the CPU wheel.
 - The notes do not say one system retrieves better.
 
 ### Out of scope
 
-0.0.4. A second ColPali process. Moving the Docs2DB embed onto the GPU. Query rewriting, a learned fusion weight, and submitting to Open RAG Eval.
+0.0.4. A second ColPali process. Batching pages into one ColPali call. Skipping OCR on a text layer. Moving the Docs2DB embed onto the GPU. Running Docs2DB beside the injector sweep. Query rewriting, a learned fusion weight, and submitting to Open RAG Eval.
 
 ## 0.0.4 cut
 

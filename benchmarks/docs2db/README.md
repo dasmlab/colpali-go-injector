@@ -7,7 +7,7 @@ bash benchmarks/docs2db/run.sh
 bash benchmarks/docs2db/run.sh benchmarks/fixtures/corpus-v1
 ```
 
-No argument scores `lab-notes.pdf` and writes `benchmarks/results/docs2db.jsonl`. A directory of PDFs is scored with that directory's `questions.jsonl` and writes `benchmarks/results/docs2db-corpus.jsonl`. Each run deletes `docs2db_content` under the work directory first, so an older PDF is not loaded again.
+No argument scores `lab-notes.pdf` and writes `benchmarks/results/docs2db.jsonl`. A directory of PDFs is scored with that directory's `questions.jsonl` and writes `benchmarks/results/docs2db-corpus.jsonl`. `DOCS2DB_RESULTS` names a different hit file, which is how the Open RAG runs keep `docs2db-corpus.jsonl` in place. A fresh run deletes `docs2db_content` under the work directory first, so an older PDF is not loaded again. `DOCS2DB_RESUME=1` keeps `source.json` files that already exist and does not copy PDFs again.
 
 The script writes `benchmarks/results/docs2db.jsonl` for the three-page fixture. One JSON object per question, best hit first:
 

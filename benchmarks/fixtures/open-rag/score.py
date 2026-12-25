@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Score Stage A hit files with the injector's score command.
+"""Score Open RAG hit files with the injector's score command.
 
 Document score collapses pages of one paper to a single hit (highest score
 kept) and uses a synthetic page so the existing {document, page} metrics
 apply. Page score uses crosswalk.jsonl and omits questions with no page.
 The original hit files are only read.
+
+Defaults score Stage A. Optional argv selects the full set:
+  score.py [questions.jsonl] [injector.jsonl] [docs2db.jsonl]
 """
 
 import sys
@@ -95,7 +98,10 @@ def go_score(directory):
 
 
 def main():
-    questions = load_jsonl(QUESTIONS)
+    questions_path = Path(sys.argv[1]) if len(sys.argv) > 1 else QUESTIONS
+    injector_path = Path(sys.argv[2]) if len(sys.argv) > 2 else INJECTOR
+    docs2db_path = Path(sys.argv[3]) if len(sys.argv) > 3 else DOCS2DB
+    questions = load_jsonl(questions_path)
     pages = {}
     for row in load_jsonl(CROSSWALK):
         if "document" not in row or "section" not in row:
@@ -103,9 +109,9 @@ def main():
         pages[(row["document"], row["section"])] = list(row.get("pages") or [])
 
     by_mode = {mode: {} for mode in ("visual", "text", "dense", "fused")}
-    for row in load_jsonl(INJECTOR):
+    for row in load_jsonl(injector_path):
         by_mode[row["mode"]][row["id"]] = row["hits"]
-    docs2db = {row["id"]: row["hits"] for row in load_jsonl(DOCS2DB)}
+    docs2db = {row["id"]: row["hits"] for row in load_jsonl(docs2db_path)}
 
     dropped = {source: [] for source in SOURCES}
     kept = {source: [] for source in SOURCES}

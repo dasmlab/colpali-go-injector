@@ -2,3 +2,5 @@ junk/
 __pycache__/
 *.pyc
 benchmarks/fixtures/open-rag/pdfs/
+benchmarks/fixtures/open-rag/stage-a-ingested.txt
+benchmarks/fixtures/open-rag/stage-a-remaining.txt

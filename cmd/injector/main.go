@@ -10,14 +10,19 @@ import (
 )
 
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Minute)
-	defer cancel()
-
 	command := "connect"
 	args := os.Args[1:]
 	if len(args) > 0 {
 		command = args[0]
 		args = args[1:]
+	}
+	// One PDF stays on the 90 minute budget. A directory sweep and the
+	// full Open RAG bench run until the process exits.
+	ctx := context.Background()
+	if command != "ingest-dir" && command != "bench" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 90*time.Minute)
+		defer cancel()
 	}
 	var err error
 	switch command {
@@ -28,6 +33,12 @@ func main() {
 			err = fmt.Errorf("ingest requires a pdf path")
 		} else {
 			err = ingest(ctx, args[0])
+		}
+	case "ingest-dir":
+		if len(args) != 1 {
+			err = fmt.Errorf("ingest-dir requires a directory")
+		} else {
+			err = ingestDir(ctx, args[0])
 		}
 	case "bench":
 		err = bench(ctx)

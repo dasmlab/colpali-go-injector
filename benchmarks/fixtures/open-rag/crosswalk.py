@@ -119,7 +119,9 @@ def keep(scores):
 
 
 def main():
-    questions = [json.loads(line) for line in QUESTIONS.read_text().splitlines() if line.strip()]
+    questions_path = Path(sys.argv[1]) if len(sys.argv) > 1 else QUESTIONS
+    out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else OUT
+    questions = [json.loads(line) for line in questions_path.read_text().splitlines() if line.strip()]
     needed = defaultdict(set)
     for question in questions:
         needed[question["document"][:-4]].add(int(question["section"]))
@@ -166,8 +168,8 @@ def main():
     }
     lines = [json.dumps(header, ensure_ascii=True)]
     lines.extend(json.dumps(row, ensure_ascii=True, sort_keys=True) for row in rows)
-    OUT.write_text("\n".join(lines) + "\n")
-    print(f"wrote {OUT} sections {len(rows)} questions_without_page {missing}")
+    out_path.write_text("\n".join(lines) + "\n")
+    print(f"wrote {out_path} sections {len(rows)} questions_without_page {missing}")
 
 
 if __name__ == "__main__":

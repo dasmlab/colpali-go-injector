@@ -2,7 +2,7 @@
 
 The site page copies the tables from this repo. It does not invent a score. It does not say that one system retrieves better than the other.
 
-The public repo is [dasmlab/colpali-go-injector](https://github.com/dasmlab/colpali-go-injector). The numbers that are safe to publish today are in [README.md](../README.md). The runs that are still in progress are in [PLANS.md](../PLANS.md).
+The public repo is [dasmlab/colpali-go-injector](https://github.com/dasmlab/colpali-go-injector). The numbers that are safe to publish today are in [README.md](../README.md). The next plan is in [PLANS.md](../PLANS.md).
 
 ## On the page now
 
@@ -31,29 +31,29 @@ Full-text keeps a page only when the English query matches, which is why text re
 
 The spoken question is not a visual question. The visual list did not put sample 2 first for it.
 
-**Open RAG Bench, Stage A.** Its own block. The set is [vectara/open_ragbench](https://huggingface.co/datasets/vectara/open_ragbench). This run is Stage A: 40 golden papers, 40 hard negatives, 302 questions, scored 2026-12-17. A label is a paper and a section. The full 1,000 papers are not in this index. Injector dense is Granite 30M on the GPU. Docs2DB is Granite 30M on CPU. Each cell is Recall@5 / MRR / nDCG@5. Copy the README numbers.
+**Open RAG Bench, full set.** Its own block. The set is [vectara/open_ragbench](https://huggingface.co/datasets/vectara/open_ragbench). This run is the full set: 400 golden papers, 600 hard negatives, 3,045 questions, scored 2026-12-24. A label is a paper and a section. Injector dense is Granite 30M on the GPU. Docs2DB is Granite 30M on CPU. Each cell is Recall@5 / MRR / nDCG@5. Copy the README numbers. The Stage A hit files stay where they are.
 
-Document score. A hit counts when the paper matches, after pages of one paper collapse to the highest score. All 302 questions. The 40 hard negatives are in the index.
-
-| Source | Questions | Visual | Text | Dense | Fused | Docs2DB |
-| --- | --- | --- | --- | --- | --- | --- |
-| all | 302 | 0.990 / 0.985 / 0.986 | 0.255 / 0.255 / 0.255 | 0.967 / 0.929 / 0.937 | 1.000 / 0.990 / 0.993 | 0.997 / 0.997 / 0.997 |
-| text | 186 | 0.984 / 0.978 / 0.980 | 0.355 / 0.355 / 0.355 | 0.968 / 0.924 / 0.934 | 1.000 / 0.987 / 0.990 | 0.995 / 0.995 / 0.995 |
-| text-image | 75 | 1.000 / 0.991 / 0.993 | 0.067 / 0.067 / 0.067 | 0.947 / 0.903 / 0.911 | 1.000 / 0.993 / 0.995 | 1.000 / 1.000 / 1.000 |
-| text-table | 15 | 1.000 / 1.000 / 1.000 | 0.067 / 0.067 / 0.067 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 |
-| text-table-image | 26 | 1.000 / 1.000 / 1.000 | 0.192 / 0.192 / 0.192 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 |
-
-Page score. A hit counts when the paper and the crosswalk page both match. Nine questions have no page. All nine are `text`. They remain in the document table. This table has 293 questions.
+Document score. A hit counts when the paper matches, after pages of one paper collapse to the highest score. All 3,045 questions. The 600 hard negatives are in the index.
 
 | Source | Questions | Visual | Text | Dense | Fused | Docs2DB |
 | --- | --- | --- | --- | --- | --- | --- |
-| all | 293 | 0.772 / 0.676 / 0.668 | 0.176 / 0.181 / 0.169 | 0.725 / 0.622 / 0.614 | 0.821 / 0.734 / 0.723 | 0.830 / 0.703 / 0.716 |
-| text | 177 | 0.840 / 0.718 / 0.730 | 0.262 / 0.266 / 0.251 | 0.822 / 0.670 / 0.689 | 0.906 / 0.795 / 0.806 | 0.908 / 0.768 / 0.794 |
-| text-image | 75 | 0.663 / 0.579 / 0.554 | 0.036 / 0.033 / 0.032 | 0.584 / 0.545 / 0.502 | 0.694 / 0.615 / 0.589 | 0.716 / 0.610 / 0.606 |
-| text-table | 15 | 0.833 / 0.742 / 0.747 | 0.067 / 0.067 / 0.067 | 0.600 / 0.526 / 0.526 | 0.900 / 0.712 / 0.746 | 0.867 / 0.583 / 0.647 |
-| text-table-image | 26 | 0.582 / 0.632 / 0.523 | 0.064 / 0.096 / 0.067 | 0.544 / 0.576 / 0.476 | 0.566 / 0.678 / 0.528 | 0.603 / 0.601 / 0.539 |
+| all | 3045 | 0.980 / 0.949 / 0.956 | 0.285 / 0.283 / 0.284 | 0.852 / 0.761 / 0.781 | 0.987 / 0.957 / 0.964 | 0.989 / 0.966 / 0.972 |
+| text | 1914 | 0.978 / 0.946 / 0.954 | 0.366 / 0.363 / 0.363 | 0.865 / 0.776 / 0.796 | 0.990 / 0.959 / 0.966 | 0.987 / 0.968 / 0.973 |
+| text-image | 763 | 0.980 / 0.945 / 0.953 | 0.165 / 0.163 / 0.164 | 0.813 / 0.720 / 0.740 | 0.976 / 0.950 / 0.956 | 0.995 / 0.960 / 0.969 |
+| text-table | 148 | 0.986 / 0.984 / 0.984 | 0.101 / 0.101 / 0.101 | 0.872 / 0.800 / 0.815 | 0.993 / 0.976 / 0.980 | 0.993 / 0.983 / 0.986 |
+| text-table-image | 220 | 0.986 / 0.969 / 0.973 | 0.127 / 0.127 / 0.127 | 0.859 / 0.751 / 0.776 | 0.991 / 0.958 / 0.966 | 0.982 / 0.956 / 0.963 |
 
-Injector query latency on this index, p50 / p95: visual 926 ms / 1157 ms, text 1107 ms / 1212 ms, dense 52 ms / 62 ms, fused 2092 ms / 2366 ms. The Docs2DB run that wrote the hit file took 6238 seconds from the resumed conversion through load. Embedding the 80 papers on CPU took 4086 seconds. Loading them took 26 seconds.
+Page score. A hit counts when the paper and the crosswalk page both match. One hundred seventy-five questions have no page. They remain in the document table. This table has 2,870 questions.
+
+| Source | Questions | Visual | Text | Dense | Fused | Docs2DB |
+| --- | --- | --- | --- | --- | --- | --- |
+| all | 2870 | 0.727 / 0.638 / 0.624 | 0.202 / 0.209 / 0.198 | 0.608 / 0.528 / 0.517 | 0.776 / 0.698 / 0.681 | 0.816 / 0.719 / 0.719 |
+| text | 1780 | 0.789 / 0.683 / 0.682 | 0.290 / 0.293 / 0.282 | 0.675 / 0.576 / 0.575 | 0.849 / 0.750 / 0.749 | 0.877 / 0.784 / 0.790 |
+| text-image | 733 | 0.608 / 0.545 / 0.513 | 0.063 / 0.076 / 0.064 | 0.499 / 0.445 / 0.416 | 0.653 / 0.610 / 0.567 | 0.722 / 0.616 / 0.607 |
+| text-table | 141 | 0.727 / 0.632 / 0.622 | 0.059 / 0.071 / 0.061 | 0.530 / 0.477 / 0.461 | 0.741 / 0.661 / 0.645 | 0.799 / 0.647 / 0.661 |
+| text-table-image | 216 | 0.618 / 0.580 / 0.525 | 0.047 / 0.058 / 0.048 | 0.475 / 0.454 / 0.411 | 0.619 / 0.595 / 0.538 | 0.638 / 0.576 / 0.544 |
+
+Injector query latency on this index, p50 / p95: visual 5251 ms / 6812 ms, text 6210 ms / 6606 ms, dense 306 ms / 351 ms, fused 11747 ms / 13459 ms. The resumed Stage B sweep embedded 11,193 pages in 90,286 seconds, 0.124 pages per second. Stage A landed at 0.1 to 0.3 pages per second. The Docs2DB resume through load took 17,731 seconds. Embedding the 1,000 papers on CPU took 17,440 seconds.
 
 ## Leave 0.0.4 as a plan
 

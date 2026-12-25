@@ -35,7 +35,7 @@ Quadlet's own default is `--cgroups=split`. `podman run` without `--cgroups` use
 
 ## Injector
 
-`injector.container` is manual. It is `Type=oneshot` and `Restart=no`, with no `[Install]` section, so copying the file does not start it at login. The default `Exec=connect` matches `build-injector.sh` with no arguments. The other commands are `ingest` and `bench`. Change `Exec` before starting, then run:
+`injector.container` is manual. It is `Type=oneshot` and `Restart=no`, with no `[Install]` section, so copying the file does not start it at login. The default `Exec=connect` matches `build-injector.sh` with no arguments. The other commands are `ingest`, `ingest-dir`, and `bench`. Change `Exec` before starting, then run:
 
 ```
 systemctl --user start injector.service

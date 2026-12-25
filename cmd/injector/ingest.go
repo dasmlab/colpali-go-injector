@@ -23,6 +23,7 @@ import (
 
 type manifest struct {
 	Pages map[string]string `json:"pages"`
+	Texts map[string]string `json:"texts,omitempty"`
 }
 
 func ingest(ctx context.Context, pdfPath string) error {
@@ -109,7 +110,7 @@ func ingest(ctx context.Context, pdfPath string) error {
 	if err != nil {
 		return err
 	}
-	stored, err := textStore.ReplaceChunks(ctx, document, fileSHA, pdfPath, texts)
+	stored, err := textStore.ReplaceChunks(ctx, document, fileSHA, pdfPath, fitGraniteChunks(document, texts))
 	if err != nil {
 		return err
 	}
@@ -122,6 +123,7 @@ func ingest(ctx context.Context, pdfPath string) error {
 			return err
 		}
 	}
+	state.Texts[document] = fileSHA
 	if err := saveManifest(filepath.Join(dataDir, "manifest.json"), state); err != nil {
 		return err
 	}
@@ -199,7 +201,7 @@ func mediaChunks(ctx context.Context, client *docling.Client, speech *whisper.Cl
 }
 
 func loadManifest(path string) (manifest, error) {
-	state := manifest{Pages: map[string]string{}}
+	state := manifest{Pages: map[string]string{}, Texts: map[string]string{}}
 	body, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return state, nil
@@ -212,6 +214,9 @@ func loadManifest(path string) (manifest, error) {
 	}
 	if state.Pages == nil {
 		state.Pages = map[string]string{}
+	}
+	if state.Texts == nil {
+		state.Texts = map[string]string{}
 	}
 	return state, nil
 }
