@@ -83,6 +83,68 @@ func (s *Store) ReplaceChunks(ctx context.Context, document, sha, source string,
 	return stored, nil
 }
 
+func (s *Store) DeleteDocument(ctx context.Context, document string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM chunks WHERE document_id = $1`, document); err != nil {
+		return fmt.Errorf("delete chunks %s: %w", document, err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM documents WHERE id = $1`, document); err != nil {
+		return fmt.Errorf("delete document %s: %w", document, err)
+	}
+	return tx.Commit(ctx)
+}
+
+// PutPageChunk replaces the chunks of one page and leaves the other pages.
+// Live ingest uses it so a query can read a frame before the file finishes.
+func (s *Store) PutPageChunk(ctx context.Context, document, sha, source string, page int, text string) (StoredChunk, error) {
+	text = strings.TrimSpace(text)
+	if text == "" || page < 1 {
+		return StoredChunk{}, fmt.Errorf("empty chunk for %s page %d", document, page)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return StoredChunk{}, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO documents (id, sha256, source_path)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (id) DO UPDATE SET sha256 = EXCLUDED.sha256, source_path = EXCLUDED.source_path`,
+		document, sha, source); err != nil {
+		return StoredChunk{}, fmt.Errorf("document %s: %w", document, err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM chunks WHERE document_id = $1 AND page = $2`, document, page); err != nil {
+		return StoredChunk{}, fmt.Errorf("delete page chunks %s:%d: %w", document, page, err)
+	}
+	id := fmt.Sprintf("%s:%d:0", document, page)
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO chunks (id, document_id, page, ordinal, text_content)
+		VALUES ($1, $2, $3, 0, $4)`,
+		id, document, page, text); err != nil {
+		return StoredChunk{}, fmt.Errorf("chunk %s: %w", id, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return StoredChunk{}, err
+	}
+	return StoredChunk{ID: id, Page: page, Ordinal: 0, Text: text}, nil
+}
+
+func (s *Store) PageSnippet(ctx context.Context, document string, page int) (string, error) {
+	var snippet string
+	err := s.pool.QueryRow(ctx, `
+		SELECT COALESCE(string_agg(text_content, E'\n' ORDER BY ordinal), '')
+		FROM chunks
+		WHERE document_id = $1 AND page = $2`, document, page).Scan(&snippet)
+	if err != nil {
+		return "", err
+	}
+	return snippet, nil
+}
+
 func (s *Store) SetEmbedding(ctx context.Context, chunkID string, embedding []float64) error {
 	if len(embedding) != 384 {
 		return fmt.Errorf("embedding length %d, want 384", len(embedding))

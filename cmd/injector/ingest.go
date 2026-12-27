@@ -68,13 +68,15 @@ func ingest(ctx context.Context, pdfPath string) error {
 	graniteClient := granite.New(env("GRANITE_URL", "http://granite:8080"))
 	doclingClient := docling.New(env("DOCLING_URL", "http://docling:8080"))
 	whisperClient := whisper.New(env("WHISPER_URL", "http://whisper:8080"))
-	vectors := qdrant.New(env("QDRANT_URL", "http://qdrant:6333"))
+	vectors := qdrant.NewCollection(env("QDRANT_URL", "http://qdrant:6333"), env("QDRANT_COLLECTION", "pages"))
 	textStore, err := pgstore.Open(ctx, env("DATABASE_URL", "postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable"))
 	if err != nil {
 		return err
 	}
 	defer textStore.Close()
 
+	manifestPath := filepath.Join(dataDir, "manifest.json")
+	media := ext != ".pdf"
 	embedded := 0
 	skipped := 0
 	for _, page := range pages {
@@ -102,8 +104,21 @@ func ingest(ctx context.Context, pdfPath string) error {
 				return fmt.Errorf("page %d qdrant: %w", page.Number, err)
 			}
 			state.Pages[key] = imageSHA
+			if err := saveManifest(manifestPath, state); err != nil {
+				return err
+			}
 			embedded++
 			fmt.Printf("page %d embedded vectors=%d sha=%s\n", page.Number, embedding.Vectors, imageSHA[:12])
+		}
+		if page.HasTime {
+			fmt.Printf("LIVE UPSERT document=%s page=%d timestamp_ms=%d\n", document, page.Number, page.TimestampMS)
+		} else {
+			fmt.Printf("LIVE UPSERT document=%s page=%d\n", document, page.Number)
+		}
+		if media {
+			if err := storeFrameText(ctx, doclingClient, graniteClient, textStore, document, fileSHA, pdfPath, page); err != nil {
+				return err
+			}
 		}
 	}
 	texts, err := textChunks(ctx, doclingClient, whisperClient, ext, document, pdf, pages, audioPath)
@@ -124,7 +139,7 @@ func ingest(ctx context.Context, pdfPath string) error {
 		}
 	}
 	state.Texts[document] = fileSHA
-	if err := saveManifest(filepath.Join(dataDir, "manifest.json"), state); err != nil {
+	if err := saveManifest(manifestPath, state); err != nil {
 		return err
 	}
 	elapsed := time.Since(started).Seconds()
@@ -157,6 +172,46 @@ func textChunks(ctx context.Context, client *docling.Client, speech *whisper.Cli
 	return mediaChunks(ctx, client, speech, pages, audioPath)
 }
 
+func storeFrameText(ctx context.Context, client *docling.Client, graniteClient *granite.Client, textStore *pgstore.Store, document, fileSHA, source string, page render.Page) error {
+	text, err := frameOCR(ctx, client, page)
+	if err != nil {
+		return err
+	}
+	if text == "" {
+		return nil
+	}
+	chunk, err := textStore.PutPageChunk(ctx, document, fileSHA, source, page.Number, text)
+	if err != nil {
+		return err
+	}
+	dense, err := graniteClient.Embed(ctx, chunk.Text)
+	if err != nil {
+		return fmt.Errorf("chunk %s granite: %w", chunk.ID, err)
+	}
+	if err := textStore.SetEmbedding(ctx, chunk.ID, dense); err != nil {
+		return err
+	}
+	fmt.Printf("LIVE TEXT document=%s page=%d\n", document, page.Number)
+	return nil
+}
+
+func frameOCR(ctx context.Context, client *docling.Client, page render.Page) (string, error) {
+	image, err := os.ReadFile(page.ImagePath)
+	if err != nil {
+		return "", err
+	}
+	chunks, err := client.Chunk(ctx, filepath.Base(page.ImagePath), image)
+	if err != nil {
+		return "", fmt.Errorf("page %d docling: %w", page.Number, err)
+	}
+	var text strings.Builder
+	for _, chunk := range chunks {
+		text.WriteString(chunk.Text)
+		text.WriteByte('\n')
+	}
+	return strings.TrimSpace(text.String()), nil
+}
+
 func mediaChunks(ctx context.Context, client *docling.Client, speech *whisper.Client, pages []render.Page, audioPath string) ([]pgstore.StoredChunk, error) {
 	var segments []whisper.Segment
 	if audioPath == "" {
@@ -170,22 +225,22 @@ func mediaChunks(ctx context.Context, client *docling.Client, speech *whisper.Cl
 	}
 	stored := make([]pgstore.StoredChunk, 0, len(pages))
 	for _, page := range pages {
-		image, err := os.ReadFile(page.ImagePath)
+		ocr, err := frameOCR(ctx, client, page)
 		if err != nil {
 			return nil, err
 		}
-		chunks, err := client.Chunk(ctx, filepath.Base(page.ImagePath), image)
-		if err != nil {
-			return nil, fmt.Errorf("page %d docling: %w", page.Number, err)
-		}
 		var text strings.Builder
-		for _, chunk := range chunks {
-			text.WriteString(chunk.Text)
+		if ocr != "" {
+			text.WriteString(ocr)
 			text.WriteByte('\n')
 		}
 		for _, segment := range segments {
 			mid := (segment.StartMS + segment.EndMS) / 2
-			if page.HasTime && mid >= page.TimestampMS && mid < page.TimestampMS+1000 {
+			window := page.IntervalMS
+			if window <= 0 {
+				window = 1000
+			}
+			if page.HasTime && mid >= page.TimestampMS && mid < page.TimestampMS+window {
 				text.WriteString(segment.Text)
 				text.WriteByte('\n')
 			}

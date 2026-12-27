@@ -61,7 +61,17 @@ podman build -f deploy/Containerfile --target gateway -t "$GATEWAY_IMAGE" .
 
 echo "=== Starting Gin gateway ==="
 
-podman run -d --replace --name "$GATEWAY_CONTAINER" --network "$NETWORK" -e COLPALI_UPSTREAM="http://${CONTAINER}:8000" -p "127.0.0.1:$PORT:8000" "$GATEWAY_IMAGE"
+mkdir -p "$HOME/.local/share/colpali-injector/inbox"
+podman run -d --replace --name "$GATEWAY_CONTAINER" --network "$NETWORK" --user 0:0 \
+    -e COLPALI_UPSTREAM="http://${CONTAINER}:8000" \
+    -e COLPALI_URL="http://${CONTAINER}:8000" \
+    -e QDRANT_URL=http://qdrant:6333 \
+    -e QDRANT_COLLECTION="${QDRANT_COLLECTION:-live}" \
+    -e DATABASE_URL="${DATABASE_URL:-postgres://colpali:colpali@colpali-pg:5432/colpali_live?sslmode=disable}" \
+    -e GRANITE_URL=http://granite:8080 \
+    -e INBOX_DIR=/inbox \
+    -v "$HOME/.local/share/colpali-injector/inbox:/inbox:z" \
+    -p "127.0.0.1:$PORT:8000" "$GATEWAY_IMAGE"
 
 READY=0
 

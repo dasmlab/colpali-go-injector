@@ -26,7 +26,7 @@ func bench(ctx context.Context) error {
 	}
 	colpaliClient := colpali.New(env("COLPALI_URL", "http://colpali-gateway:8000"))
 	graniteClient := granite.New(env("GRANITE_URL", "http://granite:8080"))
-	vectors := qdrant.New(env("QDRANT_URL", "http://qdrant:6333"))
+	vectors := qdrant.NewCollection(env("QDRANT_URL", "http://qdrant:6333"), env("QDRANT_COLLECTION", "pages"))
 	textStore, err := pgstore.Open(ctx, env("DATABASE_URL", "postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable"))
 	if err != nil {
 		return err

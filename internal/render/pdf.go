@@ -16,6 +16,7 @@ type Page struct {
 	ImagePath   string
 	Text        string
 	TimestampMS int
+	IntervalMS  int
 	HasTime     bool
 }
 

@@ -31,4 +31,4 @@ A second ColPali on this 3060 is not in the plan. The weights alone are about 2.
 
 ## When
 
-The overlap of Docling on paper N with ColPali on paper N+1 is the ingest for 0.0.3-B, in [PLANS.md](../PLANS.md). Batching and the text-layer path stay later. The 0.0.4 cut is still the drop folder, the live index, and the search tool.
+The overlap of Docling on paper N with ColPali on paper N+1 is the ingest for 0.0.3-B, in [PLANS.md](../PLANS.md). Batching and the text-layer path stay later. 0.0.4 is the drop folder, the live index, and the search tool.

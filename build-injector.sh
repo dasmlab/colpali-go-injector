@@ -6,7 +6,7 @@ cd "$HOME/colpali-injector"
 IMAGE=localhost/colpali-injector:0.1
 NETWORK=colpali
 COLPALI_URL="${COLPALI_URL:-http://colpali-gateway:8000}"
-WORK_DIR="${HOME}/.local/share/colpali-injector/work"
+WORK_DIR="${WORK_DIR:-${HOME}/.local/share/colpali-injector/work}"
 
 podman network exists "$NETWORK" || podman network create "$NETWORK"
 mkdir -p "$WORK_DIR"
@@ -25,6 +25,7 @@ echo "=== Running injector ${*:-connect} ==="
 podman run --rm --network "$NETWORK" --user 0:0 \
     -e COLPALI_URL="$COLPALI_URL" \
     -e QDRANT_URL="${QDRANT_URL:-http://qdrant:6333}" \
+    -e QDRANT_COLLECTION="${QDRANT_COLLECTION:-pages}" \
     -e DATABASE_URL="${DATABASE_URL:-postgres://colpali:colpali@colpali-pg:5432/colpali?sslmode=disable}" \
     -e GRANITE_URL="${GRANITE_URL:-http://granite:8080}" \
     -e DOCLING_URL="${DOCLING_URL:-http://docling:8080}" \

@@ -19,15 +19,23 @@ type Client struct {
 }
 
 type Hit struct {
-	Document string
-	Page     int
-	Score    float64
+	Document    string
+	Page        int
+	Score       float64
+	TimestampMS *int
 }
 
 func New(base string) *Client {
+	return NewCollection(base, "pages")
+}
+
+func NewCollection(base, collection string) *Client {
+	if collection == "" {
+		collection = "pages"
+	}
 	return &Client{
 		base:       strings.TrimRight(base, "/"),
-		collection: "pages",
+		collection: collection,
 		http:       &http.Client{Timeout: 60 * time.Second},
 	}
 }
@@ -58,6 +66,24 @@ func (c *Client) Upsert(ctx context.Context, id string, vectors [][]float64, doc
 	return c.do(ctx, http.MethodPut, "/collections/"+c.collection+"/points?wait=true", body, &result)
 }
 
+func (c *Client) DeleteDocument(ctx context.Context, document string) error {
+	body, err := jsonv2.Marshal(map[string]any{
+		"filter": map[string]any{
+			"must": []map[string]any{{
+				"key":   "document_id",
+				"match": map[string]any{"value": document},
+			}},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	return c.do(ctx, http.MethodPost, "/collections/"+c.collection+"/points/delete?wait=true", body, &result)
+}
+
 func (c *Client) Query(ctx context.Context, vectors [][]float64, limit int) ([]Hit, error) {
 	body, err := jsonv2.Marshal(map[string]any{
 		"query":       vectors,
@@ -72,8 +98,9 @@ func (c *Client) Query(ctx context.Context, vectors [][]float64, limit int) ([]H
 			Points []struct {
 				Score   float64 `json:"score"`
 				Payload struct {
-					DocumentID string  `json:"document_id"`
-					Page       float64 `json:"page"`
+					DocumentID  string   `json:"document_id"`
+					Page        float64  `json:"page"`
+					TimestampMS *float64 `json:"timestamp_ms"`
 				} `json:"payload"`
 			} `json:"points"`
 		} `json:"result"`
@@ -83,11 +110,16 @@ func (c *Client) Query(ctx context.Context, vectors [][]float64, limit int) ([]H
 	}
 	hits := make([]Hit, 0, len(result.Result.Points))
 	for _, point := range result.Result.Points {
-		hits = append(hits, Hit{
+		hit := Hit{
 			Document: point.Payload.DocumentID,
 			Page:     int(point.Payload.Page),
 			Score:    point.Score,
-		})
+		}
+		if point.Payload.TimestampMS != nil {
+			value := int(*point.Payload.TimestampMS)
+			hit.TimestampMS = &value
+		}
+		hits = append(hits, hit)
 	}
 	return hits, nil
 }

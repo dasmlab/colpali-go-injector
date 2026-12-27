@@ -19,7 +19,7 @@ func main() {
 	// One PDF stays on the 90 minute budget. A directory sweep and the
 	// full Open RAG bench run until the process exits.
 	ctx := context.Background()
-	if command != "ingest-dir" && command != "bench" {
+	if command != "ingest-dir" && command != "bench" && command != "watch" && command != "mcp" {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, 90*time.Minute)
 		defer cancel()
@@ -40,6 +40,12 @@ func main() {
 		} else {
 			err = ingestDir(ctx, args[0])
 		}
+	case "watch":
+		err = watch(ctx)
+	case "search":
+		err = searchCommand(ctx, args)
+	case "mcp":
+		err = mcpCommand(ctx)
 	case "bench":
 		err = bench(ctx)
 	case "score":

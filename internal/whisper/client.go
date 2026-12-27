@@ -31,7 +31,7 @@ type response struct {
 func New(base string) *Client {
 	return &Client{
 		base: strings.TrimRight(base, "/"),
-		http: &http.Client{Timeout: 180 * time.Second},
+		http: &http.Client{Timeout: 10 * time.Minute},
 	}
 }
 

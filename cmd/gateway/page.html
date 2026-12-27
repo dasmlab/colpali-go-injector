@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Drop and ask</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; color: #1b1b1b; }
+    .drop { border: 2px dashed #666; padding: 2rem; text-align: center; cursor: pointer; }
+    .drop.active { background: #eef6ff; }
+    input[type=file] { display: none; }
+    #hits { margin-top: 1.5rem; }
+    .hit { border-top: 1px solid #ddd; padding: 0.6rem 0; }
+    .meta { color: #555; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Drop and ask</h1>
+  <p>Drop a PDF, a still, or a video. The watcher indexes it. Ask a question against the live index.</p>
+  <div id="drop" class="drop">Drop a file here, or click to browse</div>
+  <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.mp4,.m4v,.mjpeg,.mjpg,.avi">
+  <p id="drop-status"></p>
+  <form id="ask">
+    <input id="question" type="text" size="60" placeholder="Ask a question">
+    <button type="submit">Search</button>
+  </form>
+  <div id="hits"></div>
+  <script>
+    const drop = document.getElementById('drop');
+    const file = document.getElementById('file');
+    const status = document.getElementById('drop-status');
+    drop.addEventListener('click', () => file.click());
+    drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('active'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('active'));
+    drop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      drop.classList.remove('active');
+      if (event.dataTransfer.files[0]) sendFile(event.dataTransfer.files[0]);
+    });
+    file.addEventListener('change', () => { if (file.files[0]) sendFile(file.files[0]); });
+    async function sendFile(chosen) {
+      const body = new FormData();
+      body.append('file', chosen);
+      status.textContent = 'Uploading ' + chosen.name;
+      const response = await fetch('/drop', { method: 'POST', body });
+      const text = await response.text();
+      status.textContent = text;
+    }
+    document.getElementById('ask').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const question = document.getElementById('question').value;
+      const response = await fetch('/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, limit: 5 })
+      });
+      const payload = await response.json();
+      const hits = document.getElementById('hits');
+      hits.innerHTML = '';
+      (payload.fused || []).forEach((row) => {
+        const item = document.createElement('div');
+        item.className = 'hit';
+        const stamp = row.timestamp_ms != null ? ' · ' + row.timestamp_ms + ' ms' : '';
+        item.innerHTML = '<div class="meta"></div><div class="snippet"></div>';
+        item.querySelector('.meta').textContent = row.document + ' · page ' + row.page + stamp + ' · ' + row.mode + ' · ' + row.score;
+        item.querySelector('.snippet').textContent = row.snippet || '';
+        hits.appendChild(item);
+      });
+    });
+  </script>
+</body>
+</html>

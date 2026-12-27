@@ -11,10 +11,24 @@ import (
 	"strings"
 )
 
-const frameCap = 8
+const (
+	shortSeconds = 8
+	shortCap     = 8
+	longEvery    = 10
+	longCap      = 32
+)
 
-// Sample extracts up to eight frames at one per second from an MP4 and, when
-// the file has an audio track, a 16 kHz mono WAV.
+// sampleBudget is one frame a second, at most eight, for a file of eight
+// seconds or less. A longer file is one frame every ten seconds, at most 32.
+func sampleBudget(duration float64) (fps string, cap int, intervalMS int) {
+	if duration <= shortSeconds {
+		return "1", shortCap, 1000
+	}
+	return "1/10:round=up", longCap, longEvery * 1000
+}
+
+// Sample extracts frames from an MP4 under the 0.0.4 budget and, when the
+// file has an audio track, a 16 kHz mono WAV.
 func Sample(ctx context.Context, path, outDir string) ([]Page, string, error) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		return nil, "", fmt.Errorf("ffmpeg is not in the injector image")
@@ -29,8 +43,13 @@ func Sample(ctx context.Context, path, outDir string) ([]Page, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if duration > float64(frameCap) {
-		fmt.Printf("frame cap fired: embedding the first %d seconds\n", frameCap)
+	fps, cap, intervalMS := sampleBudget(duration)
+	if duration > shortSeconds && duration > float64(longEvery*longCap) {
+		fmt.Printf("frame cap fired: embedding %d frames, one every %d seconds\n", cap, longEvery)
+	} else if duration > shortSeconds {
+		fmt.Printf("sampling one frame every %d seconds, at most %d\n", longEvery, cap)
+	} else if duration > float64(cap) {
+		fmt.Printf("frame cap fired: embedding the first %d seconds\n", cap)
 	}
 	stale, err := filepath.Glob(filepath.Join(outDir, "frame-*.jpg"))
 	if err != nil {
@@ -43,8 +62,8 @@ func Sample(ctx context.Context, path, outDir string) ([]Page, string, error) {
 	}
 	pattern := filepath.Join(outDir, "frame-%03d.jpg")
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-y", "-i", path,
-		"-vf", "fps=1,scale=768:768:force_original_aspect_ratio=decrease",
-		"-frames:v", strconv.Itoa(frameCap),
+		"-vf", "fps="+fps+",scale=768:768:force_original_aspect_ratio=decrease",
+		"-frames:v", strconv.Itoa(cap),
 		"-q:v", "2",
 		pattern,
 	)
@@ -65,7 +84,8 @@ func Sample(ctx context.Context, path, outDir string) ([]Page, string, error) {
 		pages = append(pages, Page{
 			Number:      number,
 			ImagePath:   image,
-			TimestampMS: (number - 1) * 1000,
+			TimestampMS: (number - 1) * intervalMS,
+			IntervalMS:  intervalMS,
 			HasTime:     true,
 		})
 	}
@@ -79,7 +99,6 @@ func Sample(ctx context.Context, path, outDir string) ([]Page, string, error) {
 		if output, err := audio.CombinedOutput(); err != nil {
 			return nil, "", fmt.Errorf("ffmpeg audio: %w: %s", err, output)
 		}
-	} else {
 	}
 	return pages, audioPath, nil
 }

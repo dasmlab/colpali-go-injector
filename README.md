@@ -4,7 +4,7 @@ A Go injector for [ColPali](https://huggingface.co/vidore/colpali-v1.3-hf) page 
 
 ColPali stays in one Python process on the GPU. The injector renders a page, asks that process for a multivector, and stores it in Qdrant. Docling splits the page into text chunks. Granite embeds those chunks in Postgres. A question gets three ranked lists — the picture, English full-text, and the Granite vector — and reciprocal rank fusion (k=60) merges them. Docs2DB is the upstream text pipeline, run unchanged on the same PDFs. Video and audio stay on the injector side.
 
-0.0.2 adds Docling chunks, Granite on the GPU beside ColPali, sampled H.264 with a CPU transcript, a user Quadlet install, and a 30-page comparison next to the original three-page check.
+0.0.2 adds Docling chunks, Granite on the GPU beside ColPali, sampled H.264 with a CPU transcript, a user Quadlet install, and a 30-page comparison next to the original three-page check. 0.0.4 adds the live folder, search while ingest is still going, and a drop-and-ask page on `127.0.0.1:8000`.
 
 ## Run it
 
@@ -86,7 +86,7 @@ Injector query latency on this index, p50 / p95: visual 5251 ms / 6812 ms, text 
 
 The resumed Stage B sweep embedded 11,193 pages in 90,286 seconds, 0.124 pages per second. Skipped pages are not in that rate. Stage A landed at 0.1 to 0.3 pages per second. Twenty papers kept their visual pages and failed the text pass. The Docs2DB resume skipped the 1,000 conversions already stored, chunked them in 192 seconds, and embedded them on CPU in 17,440 seconds. The run from that resume through load took 17,731 seconds. Hit files: `benchmarks/results/open-rag-full-injector.jsonl` and `benchmarks/results/open-rag-full-docs2db.jsonl`.
 
-**Media.** `lab-clip.mp4` is three H.264 frames. The injector samples one frame a second, at most eight, and embeds each frame. Docling reads the words on the frame. Whisper `base.en` on CPU attaches each phrase to the frame it was spoken over. There is no separate audio embedding and no caption model. Docs2DB is not run on the clip.
+**Media.** `lab-clip.mp4` is three H.264 frames. A file of eight seconds or less still samples one frame a second, at most eight. A longer file samples one frame every ten seconds, at most 32. That 32-frame cap is the GPU budget on this card. A longer file is a coarser scan. Docling reads the words on the frame. Whisper `base.en` on CPU attaches each phrase to the frame it was spoken over. There is no separate audio embedding and no caption model. Docs2DB is not run on the clip. The model weights are unchanged.
 
 | Question | First hit |
 | --- | --- |
@@ -94,6 +94,20 @@ The resumed Stage B sweep embedded 11,193 pages in 90,286 seconds, 0.124 pages p
 | Spoken: "open the door" | `lab-clip.mp4` sample 2 on text, dense, and fused |
 
 The spoken question is not a visual question. The visual list did not put sample 2 first for it.
+
+**Live folder, 0.0.4.** Drop a PDF, a still, or a video into `$HOME/.local/share/colpali-injector/inbox`, or open `http://127.0.0.1:8000/` and drop it on the page. The watcher indexes it into Qdrant collection `live` and Postgres database `colpali_live`. The Open RAG collection `pages` stays in place. A question asked while a video is still ingesting can already see a frame that has landed. `search` on the command line, on the gateway, and on `colpali-mcp` returns the same lab-notes top hit as `bench`. The review record is [docs/REVIEW-0.0.4.md](docs/REVIEW-0.0.4.md).
+
+Goose can load the unmodified RHEL server beside this one:
+
+```yaml
+extensions:
+  linux-mcp-server:
+    cmd: linux-mcp-server
+  colpali-mcp:
+    cmd: /home/dasm/colpali-injector/colpali-mcp
+```
+
+`linux-mcp-server` is not patched. `colpali-mcp` has one tool, `search`.
 
 ## Where to read more
 
@@ -105,6 +119,8 @@ The spoken question is not a visual question. The visual list did not put sample
 | [docs/SPEED.md](docs/SPEED.md) | Why ingest is slow, and the later changes that would speed it up |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Host packages, GPU flags, image versions |
 | [docs/LAB.md](docs/LAB.md) | What this VM measured, and what is still open |
+| [docs/RELEASE-0.0.4.md](docs/RELEASE-0.0.4.md) | 0.0.4 release note |
+| [docs/REVIEW-0.0.4.md](docs/REVIEW-0.0.4.md) | 0.0.4 feature tests, results, and the choices behind them |
 | [benchmarks/README.md](benchmarks/README.md) | Fixtures, the scorer, and how to repeat a run |
 | [deploy/quadlet/README.md](deploy/quadlet/README.md) | User Quadlet units. Installed on this lab |
 | [deploy/k8s/README.md](deploy/k8s/README.md) | Kubernetes manifests. Written, not applied |

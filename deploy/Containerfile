@@ -12,7 +12,8 @@ COPY benchmarks ./benchmarks
 
 RUN go mod tidy \
     && CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags='-s -w' -o /out/injector ./cmd/injector \
-    && CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags='-s -w' -o /out/gateway ./cmd/gateway
+    && CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags='-s -w' -o /out/gateway ./cmd/gateway \
+    && CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags='-s -w' -o /out/colpali-mcp ./cmd/mcp
 
 FROM registry.access.redhat.com/ubi9/ubi-minimal:latest AS injector
 
@@ -22,6 +23,7 @@ RUN microdnf install -y poppler-utils && microdnf clean all \
 COPY --from=ffmpeg /ffmpeg /usr/bin/ffmpeg
 COPY --from=ffmpeg /ffprobe /usr/bin/ffprobe
 COPY --from=build /out/injector /injector
+COPY --from=build /out/colpali-mcp /colpali-mcp
 USER 1001:0
 ENTRYPOINT ["/injector"]
 

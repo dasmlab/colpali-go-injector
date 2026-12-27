@@ -6,7 +6,7 @@ The public repo is [dasmlab/colpali-go-injector](https://github.com/dasmlab/colp
 
 ## On the page now
 
-Four checks, kept apart. Use the README wording and the README numbers.
+Five checks, kept apart. Use the README wording and the README numbers. The 0.0.4 live folder is its own block.
 
 **Wiring check.** `lab-notes.pdf`, three pages, three questions. Visual, text, dense, and fused, plus Docs2DB, are each Recall@5 1.000, MRR 1.000, nDCG@5 1.000. Every labeled page was first. That shows the pipes connect. Dense is Granite 30M on the GPU. Docs2DB's Granite run is on CPU.
 
@@ -55,9 +55,9 @@ Page score. A hit counts when the paper and the crosswalk page both match. One h
 
 Injector query latency on this index, p50 / p95: visual 5251 ms / 6812 ms, text 6210 ms / 6606 ms, dense 306 ms / 351 ms, fused 11747 ms / 13459 ms. The resumed Stage B sweep embedded 11,193 pages in 90,286 seconds, 0.124 pages per second. Stage A landed at 0.1 to 0.3 pages per second. The Docs2DB resume through load took 17,731 seconds. Embedding the 1,000 papers on CPU took 17,440 seconds.
 
-## Leave 0.0.4 as a plan
+## Live folder, 0.0.4
 
-0.0.4 is a folder you drop media into, searchable while ingest is still going, and a `search` tool a client loads beside the MCP server for RHEL. It is not running. The page can mention it as next work. It cannot show a result for it. The plan is the "0.0.4" section of [PLANS.md](../PLANS.md).
+Its own block. 0.0.4 is a folder you drop media into, searchable while ingest is still going, and a `search` tool a client loads beside the unmodified MCP server for RHEL. The live stores are Qdrant collection `live` and Postgres database `colpali_live`. Lab-notes on those stores is still 1.000. The during-ingest table and the release note are in [RELEASE-0.0.4.md](RELEASE-0.0.4.md). The Open RAG tables above stay the published measurement. Do not put the live-clip rows into the Docs2DB table.
 
 ## The speed explanation
 

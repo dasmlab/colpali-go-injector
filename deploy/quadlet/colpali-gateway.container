@@ -13,7 +13,16 @@ Image=localhost/colpali-gateway:0.1
 ContainerName=colpali-gateway
 Network=colpali.network
 CgroupsMode=enabled
+User=0:0
 Environment=COLPALI_UPSTREAM=http://colpali-api:8000
+Environment=COLPALI_URL=http://colpali-api:8000
+Environment=QDRANT_URL=http://qdrant:6333
+Environment=QDRANT_COLLECTION=live
+Environment=DATABASE_URL=postgres://colpali:colpali@colpali-pg:5432/colpali_live?sslmode=disable
+Environment=GRANITE_URL=http://granite:8080
+Environment=INBOX_DIR=/inbox
+# Shared with the watcher. :Z would lock the inbox to one container.
+Volume=%h/.local/share/colpali-injector/inbox:/inbox:z
 PublishPort=127.0.0.1:8000:8000
 
 [Install]

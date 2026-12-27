@@ -1,0 +1,11 @@
+#!/bin/bash
+# stdio MCP server. A client names this command beside linux-mcp-server.
+set -euo pipefail
+exec podman run --rm -i --network colpali --user 0:0 \
+  -e COLPALI_URL="${COLPALI_URL:-http://colpali-gateway:8000}" \
+  -e QDRANT_URL="${QDRANT_URL:-http://qdrant:6333}" \
+  -e QDRANT_COLLECTION="${QDRANT_COLLECTION:-live}" \
+  -e DATABASE_URL="${DATABASE_URL:-postgres://colpali:colpali@colpali-pg:5432/colpali_live?sslmode=disable}" \
+  -e GRANITE_URL="${GRANITE_URL:-http://granite:8080}" \
+  --entrypoint /colpali-mcp \
+  localhost/colpali-injector:0.1

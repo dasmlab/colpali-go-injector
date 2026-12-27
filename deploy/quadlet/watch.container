@@ -1,0 +1,35 @@
+# Inbox watcher. install.sh does not enable it.
+# The live lab stores are collection live and database colpali_live.
+# Drop a PDF, still, or video into %h/.local/share/colpali-injector/inbox.
+# The watcher ingests it and moves the file to inbox/done.
+#
+# Start it by hand after the other units are up:
+#   systemctl --user start watch.service
+
+[Unit]
+Description=ColPali inbox watcher
+After=colpali-network.service colpali-gateway.service qdrant.service colpali-pg.service granite.service docling.service whisper.service
+
+[Container]
+Image=localhost/colpali-injector:0.1
+ContainerName=colpali-watch
+Network=colpali.network
+CgroupsMode=enabled
+User=0:0
+Environment=COLPALI_URL=http://colpali-gateway:8000
+Environment=QDRANT_URL=http://qdrant:6333
+Environment=QDRANT_COLLECTION=live
+Environment=DATABASE_URL=postgres://colpali:colpali@colpali-pg:5432/colpali_live?sslmode=disable
+Environment=GRANITE_URL=http://granite:8080
+Environment=DOCLING_URL=http://docling:8080
+Environment=WHISPER_URL=http://whisper:8080
+Environment=DATA_DIR=/data
+Environment=INBOX_DIR=/inbox
+# :z is shared. The gateway writes the same inbox, and a one-shot ingest
+# writes the same live work directory. :Z would lock the directory to one container.
+Volume=%h/.local/share/colpali-injector/live:/data:z
+Volume=%h/.local/share/colpali-injector/inbox:/inbox:z
+Exec=watch
+
+[Service]
+Restart=on-failure
